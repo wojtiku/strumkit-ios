@@ -24,7 +24,7 @@ enum TunerPresentation: Sendable {
     ///
     /// A chromatic Reading is given no tuning advice either, for a different reason:
     /// there is no **String** for "turn the peg" to be about. It falls back to what the
-    /// signal itself is saying, so the banner stays a report of the sound rather than
+    /// signal itself is saying, so the guidance stays a report of the sound rather than
     /// becoming an instruction the mode cannot justify.
     static func guidanceText(for reading: TunerReading?, feedback: SignalFeedbackState) -> String {
         guard let reading else { return feedback.advisoryMessage }
@@ -48,47 +48,115 @@ enum TunerPresentation: Sendable {
         }
     }
 
-    /// What the readout prints opposite "HEARD": the thing the current Reading is
-    /// measured against, and the name that is honest for it.
-    ///
-    /// The two cases get different labels, and that is the whole point. A **String** is
-    /// something the player is trying to reach, so it is labelled TARGET and its
-    /// frequency is the thing to aim at. The **Note** a chromatic Reading names is not
-    /// a target and never was, so it is labelled EQUAL TEMP: the frequency the cents
-    /// are a distance from, which is what a chromatic tuner is for.
-    ///
-    /// With nothing sounding, the second column falls back to what the mode is aiming
-    /// at — the locked or guided String, or in chromatic mode simply "Nearest note",
-    /// which is the only honest description of a pitch the player has not chosen.
-    struct MeasuredAgainst: Equatable, Sendable {
-        let label: String
-        let value: String
+    enum DialColor: Equatable, Sendable {
+        case label, secondary, tertiary, inTune, inTuneDim, offPitch, tick
+    }
 
-        init(label: String, value: String) {
-            self.label = label
-            self.value = value
+    struct DialTick: Equatable, Sendable {
+        let cents: Int
+        let angle: Double
+        let length: Double
+        let color: DialColor
+    }
+
+    struct Dial: Sendable {
+        let noteName: String
+        let octave: String
+        let stateColor: DialColor
+        let noteColor: DialColor
+        let guidanceColor: DialColor
+        let guidance: String
+        let icon: String?
+        let centsText: String
+        let hzText: String
+        let ticks: [DialTick]
+        let needleAngle: Double
+        let needleVisible: Bool
+        let opacity: Double
+
+        var accessibilityValue: String {
+            "\(noteName)\(octave), \(centsText), \(guidance)"
         }
     }
 
-    static func measuredAgainst(
+    static func dial(
+        reading: TunerReading?, lastTone: ToneMemory?, feedback: SignalFeedbackState,
+        precision: Bool, selectedTarget: StringTarget?, mode: TunerMode,
+        holdFade: Double, readoutCents: Double?
+    ) -> Dial {
+        let tolerance = precision ? 2.0 : 5.0
+        let aimed = mode != .chromatic
+        let near = reading.map { abs($0.displayCents) <= tolerance } ?? false
+        let confirmed = reading?.inTune == true && reading?.freshness == .fresh
+            && reading?.evidence == .measured
+        let state: DialColor = reading?.aim.target != nil ? (near ? .inTune : .offPitch) : .label
+        let opacity = min(reading?.freshness == .held ? holdFade : 1,
+                          reading?.evidence == .sustained ? sustainedOpacity : 1)
+        let note = PitchMath.splitNoteName(reading?.note ?? lastTone?.note ?? selectedTarget?.note ?? "–")
+        var guidance = "Play one string and let it ring"
+        var icon: String?
+        var guideColor: DialColor = .secondary
+        var centsText = " "
+        var hzText = frequencyLine(for: reading, selectedTarget: selectedTarget, mode: mode)
+        if let reading {
+            let cents = readoutCents ?? reading.displayCents
+            let sign = cents > 0 ? "+" : cents < 0 ? "−" : ""
+            centsText = sign + String(format: precision ? "%.1f" : "%.0f", abs(cents)) + " cents"
+            guideColor = .label
+            if reading.freshness == .held || reading.evidence == .sustained {
+                guidance = guidanceText(for: reading, feedback: feedback)
+            } else if reading.aim.target == nil {
+                guidance = near ? "On pitch" : reading.displayCents < 0 ? "Flat" : "Sharp"
+            } else if confirmed {
+                guidance = "In tune"
+                icon = "checkmark"
+                guideColor = .inTune
+            } else if near {
+                guidance = "Hold it…"
+                guideColor = .inTune
+            } else {
+                guidance = reading.displayCents < 0 ? "Tune up" : "Tune down"
+                icon = reading.displayCents < 0 ? "arrow.up" : "arrow.down"
+            }
+        } else if let lastTone {
+            switch lastTone.source {
+            case .reference: centsText = "Reference tone"
+            case .target: centsText = "Target tone"
+            case .detected: centsText = "Last note"
+            }
+            hzText = "\(lastTone.note) · \(formatHz(lastTone.frequency)) · \(hzText)"
+        }
+        let ticks = stride(from: -20, through: 20, by: 2).map { cents in
+            DialTick(cents: cents, angle: Double(cents) * 3.9,
+                     length: cents == 0 ? 24 : cents % 10 == 0 ? 18 : 12,
+                     color: aimed && abs(Double(cents)) <= tolerance
+                        ? (confirmed ? .inTune : .inTuneDim) : .tick)
+        }
+        return Dial(noteName: note.name, octave: note.octave, stateColor: state,
+                    noteColor: reading == nil ? .tertiary : state, guidanceColor: guideColor,
+                    guidance: guidance, icon: icon, centsText: centsText, hzText: hzText,
+                    ticks: ticks, needleAngle: max(-20, min(20, reading?.displayCents ?? 0)) * 3.9,
+                    needleVisible: reading != nil, opacity: opacity)
+    }
+
+    /// Names the Reading's actual aim, never a previously selected String. Without
+    /// a Reading, describes the selected Target or what the current mode listens for.
+    static func frequencyLine(
         for reading: TunerReading?,
         selectedTarget: StringTarget?,
         mode: TunerMode
-    ) -> MeasuredAgainst {
-        switch reading?.aim {
-        case .target(let target, _):
-            return MeasuredAgainst(label: "TARGET", value: "\(target.note) · \(formatHz(target.frequency))")
-        case .note(let note):
-            return MeasuredAgainst(label: "EQUAL TEMP", value: "\(note.displayName) · \(formatHz(note.frequency))")
-        case nil:
-            if mode == .chromatic {
-                return MeasuredAgainst(label: "EQUAL TEMP", value: "Nearest note")
+    ) -> String {
+        if let reading {
+            switch reading.aim {
+            case .target(let target, _):
+                return "Heard \(formatHz(reading.frequency)) · Target \(formatHz(target.frequency))"
+            case .note(let note):
+                return "Heard \(formatHz(reading.frequency)) · Equal temperament \(formatHz(note.frequency))"
             }
-            if let selectedTarget {
-                return MeasuredAgainst(label: "TARGET", value: "\(selectedTarget.note) · \(formatHz(selectedTarget.frequency))")
-            }
-            return MeasuredAgainst(label: "TARGET", value: "Any open string")
         }
+        if mode == .chromatic { return "Names the nearest note" }
+        if let selectedTarget { return "Target \(formatHz(selectedTarget.frequency))" }
+        return "Listening for any open string"
     }
 
     private static func formatHz(_ frequency: Double) -> String {

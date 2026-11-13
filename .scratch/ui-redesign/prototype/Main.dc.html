@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StrumKit tuner prototype</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #0A84FF;outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.t-dark{--bg:#000000;--card:#1C1C1E;--fill:#2C2C2E;--seg:#636366;--label:#FFFFFF;--label2:#A1A1A8;--label3:#5A5A5F;--tick:#48484A;--sep:#38383A;--ok:#30D158;--ok-dim:#1E6B33;--on-ok:#000000;--off:#FF9F0A;--inv:#000000}
+.t-light{--bg:#F2F2F7;--card:#FFFFFF;--fill:#E3E3E8;--seg:#FFFFFF;--label:#000000;--label2:#5E5E63;--label3:#B4B4BA;--tick:#C2C2C8;--sep:#D1D1D6;--ok:#1F7A37;--ok-dim:#8FCB9F;--on-ok:#FFFFFF;--off:#A84300;--inv:#FFFFFF}
+.needle{transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .2s}
+@media (prefers-reduced-motion: reduce){.needle{transition:none}}
+</style>
+</helmet>
+<div style="width: 800px; height: 900px; box-sizing: border-box; padding: 28px; display: flex; gap: 32px; background: #DCDCE0; font-family: -apple-system, 'SF Pro Text', system-ui, 'Helvetica Neue', sans-serif; color: #1C1C1E">
+
+<!-- PHONE -->
+<div class="t-{{theme}}" style="position: relative; width: 390px; height: 844px; flex: none; border-radius: 48px; overflow: hidden; background: var(--bg); color: var(--label); display: flex; flex-direction: column; box-shadow: 0 0 0 1px rgba(0,0,0,.25)">
+
+<!-- top safe area + nav -->
+<div style="height: 54px; flex: none"></div>
+<div style="height: 44px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 16px">
+<button onClick="{{openTuning}}" style="height: 44px; display: flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 600">
+<span>{{tuningTitle}}</span>
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--label2)"><path d="M3 5l4 4 4-4"></path></svg>
+</button>
+<button onClick="{{openSettings}}" aria-label="Settings" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"></path><circle cx="16" cy="7" r="2.5"></circle><circle cx="8" cy="17" r="2.5"></circle></svg>
+</button>
+</div>
+
+<!-- HERO -->
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 16px">
+
+<sc-if value="{{micOn}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%">
+
+<div style="position: relative; width: 358px; height: 200px">
+<sc-for list="{{ticks}}" as="t" hint-placeholder-count="21">
+<div aria-hidden="true" style="position: absolute; left: 50%; bottom: 0; width: 3px; margin-left: -1.5px; height: 175px; transform-origin: 50% 100%; transform: rotate({{t.deg}}deg)">
+<div style="width: 100%; height: {{t.len}}px; border-radius: 2px; background: {{t.color}}"></div>
+</div>
+</sc-for>
+<div class="needle" aria-hidden="true" style="position: absolute; left: 50%; bottom: 0; width: 5px; margin-left: -2.5px; height: 187px; transform-origin: 50% 100%; transform: rotate({{needleDeg}}deg); opacity: {{needleOpacity}}">
+<div style="width: 100%; height: 58px; border-radius: 3px; background: {{stateColor}}"></div>
+</div>
+<div style="position: absolute; left: 38px; top: 152px; font-size: 12px; font-weight: 600; color: var(--label2)">♭ Flat</div>
+<div style="position: absolute; right: 38px; top: 152px; font-size: 12px; font-weight: 600; color: var(--label2)">Sharp ♯</div>
+<div role="img" aria-label="{{noteAria}}" style="position: absolute; left: 0; right: 0; bottom: -8px; display: flex; justify-content: center; align-items: flex-start; font-family: ui-rounded, 'SF Pro Rounded', -apple-system, system-ui, sans-serif; font-weight: 700; color: {{noteColor}}">
+<span style="font-size: 104px; line-height: 1; letter-spacing: -2px">{{noteName}}</span>
+<span style="font-size: 34px; line-height: 1; margin-top: 12px; margin-left: 2px">{{noteOct}}</span>
+</div>
+</div>
+
+<div style="height: 22px; font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--label2)">{{centsText}}</div>
+
+<div style="height: 34px; display: flex; align-items: center; gap: 8px; font-size: 24px; font-weight: 700; color: {{guideColor}}">
+<sc-if value="{{showCheck}}" hint-placeholder-val="{{false}}">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+</sc-if>
+<sc-if value="{{showUp}}" hint-placeholder-val="{{false}}">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg>
+</sc-if>
+<sc-if value="{{showDown}}" hint-placeholder-val="{{false}}">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"></path></svg>
+</sc-if>
+<span>{{guideText}}</span>
+</div>
+
+<div style="height: 18px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--label2)">{{hzText}}</div>
+</div>
+</sc-if>
+
+<sc-if value="{{micOff}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 0 24px">
+<svg aria-hidden="true" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color: var(--label2)"><path d="M9 9V6a3 3 0 0 1 6 0v5M15 14a3 3 0 0 1-5.2.9M6 11a6 6 0 0 0 10.5 4M18 11a6 6 0 0 1-.3 1.9M12 17v4M4 4l16 16"></path></svg>
+<div style="font-size: 22px; font-weight: 700">Microphone access is off</div>
+<div style="font-size: 15px; line-height: 1.4; color: var(--label2)">StrumKit needs the microphone to hear your instrument. Reference tones still work without it.</div>
+<button onClick="{{grantMic}}" style="margin-top: 8px; height: 50px; padding: 0 28px; border-radius: 25px; background: var(--label); color: var(--inv); font-size: 17px; font-weight: 600">Open Settings</button>
+</div>
+</sc-if>
+</div>
+
+<!-- STRINGS -->
+<div style="flex: none; padding: 0 16px; display: flex; flex-direction: column; gap: 4px">
+<div style="height: 40px; display: flex; align-items: center; justify-content: center; gap: 10px">
+<div style="font-size: 15px; color: var(--label2)">{{caption}}</div>
+<sc-if value="{{showCaptionAction}}" hint-placeholder-val="{{false}}">
+<button onClick="{{captionAction}}" style="height: 44px; padding: 0 4px; font-size: 15px; font-weight: 600">{{captionActionLabel}}</button>
+</sc-if>
+</div>
+
+<div style="position: relative; height: 240px">
+<sc-if value="{{isGuitar}}" hint-placeholder-val="{{false}}">
+<svg role="img" aria-label="Guitar headstock" width="150" height="320" viewBox="0 0 150 320" fill="none" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 104px; top: 0; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 72%, transparent 100%); mask-image: linear-gradient(to bottom, #000 0, #000 72%, transparent 100%)">
+<rect x="4" y="28" width="14" height="16" rx="4" style="fill: var(--fill)"></rect><path d="M18 36 L26 36" stroke-width="3" style="stroke: var(--tick)"></path><rect x="132" y="28" width="14" height="16" rx="4" style="fill: var(--fill)"></rect><path d="M124 36 L132 36" stroke-width="3" style="stroke: var(--tick)"></path>
+<rect x="4" y="100" width="14" height="16" rx="4" style="fill: var(--fill)"></rect><path d="M18 108 L26 108" stroke-width="3" style="stroke: var(--tick)"></path><rect x="132" y="100" width="14" height="16" rx="4" style="fill: var(--fill)"></rect><path d="M124 108 L132 108" stroke-width="3" style="stroke: var(--tick)"></path>
+<rect x="4" y="172" width="14" height="16" rx="4" style="fill: var(--fill)"></rect><path d="M18 180 L26 180" stroke-width="3" style="stroke: var(--tick)"></path><rect x="132" y="172" width="14" height="16" rx="4" style="fill: var(--fill)"></rect><path d="M124 180 L132 180" stroke-width="3" style="stroke: var(--tick)"></path>
+<path d="M44 320 L44 212 L26 196 L26 30 Q26 10 46 10 L104 10 Q124 10 124 30 L124 196 L106 212 L106 320 Z" stroke-width="1.5" style="fill: var(--card); stroke: var(--sep)"></path>
+<rect x="44" y="206" width="62" height="6" rx="2" style="fill: var(--label2)"></rect>
+<path d="M50 320 L50 209 L46 180" stroke-width="3" style="stroke: {{c0}}"></path>
+<path d="M61 320 L61 209 L46 108" stroke-width="2.6" style="stroke: {{c1}}"></path>
+<path d="M72 320 L72 209 L46 36" stroke-width="2.2" style="stroke: {{c2}}"></path>
+<path d="M78 320 L78 209 L104 36" stroke-width="1.8" style="stroke: {{c3}}"></path>
+<path d="M89 320 L89 209 L104 108" stroke-width="1.5" style="stroke: {{c4}}"></path>
+<path d="M100 320 L100 209 L104 180" stroke-width="1.2" style="stroke: {{c5}}"></path>
+<circle cx="46" cy="180" r="5" style="fill: var(--label2)"></circle>
+<circle cx="46" cy="108" r="5" style="fill: var(--label2)"></circle>
+<circle cx="46" cy="36" r="5" style="fill: var(--label2)"></circle>
+<circle cx="104" cy="36" r="5" style="fill: var(--label2)"></circle>
+<circle cx="104" cy="108" r="5" style="fill: var(--label2)"></circle>
+<circle cx="104" cy="180" r="5" style="fill: var(--label2)"></circle>
+</svg>
+</sc-if>
+<sc-if value="{{isUke}}" hint-placeholder-val="{{false}}">
+<svg role="img" aria-label="Ukulele headstock" width="150" height="320" viewBox="0 0 150 320" fill="none" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 104px; top: 0; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 72%, transparent 100%); mask-image: linear-gradient(to bottom, #000 0, #000 72%, transparent 100%)">
+<rect x="12" y="64" width="14" height="16" rx="4" style="fill: var(--fill)"></rect><path d="M26 72 L34 72" stroke-width="3" style="stroke: var(--tick)"></path><rect x="124" y="64" width="14" height="16" rx="4" style="fill: var(--fill)"></rect><path d="M116 72 L124 72" stroke-width="3" style="stroke: var(--tick)"></path>
+<rect x="12" y="152" width="14" height="16" rx="4" style="fill: var(--fill)"></rect><path d="M26 160 L34 160" stroke-width="3" style="stroke: var(--tick)"></path><rect x="124" y="152" width="14" height="16" rx="4" style="fill: var(--fill)"></rect><path d="M116 160 L124 160" stroke-width="3" style="stroke: var(--tick)"></path>
+<path d="M50 320 L50 212 L34 198 L34 44 Q34 22 56 22 L94 22 Q116 22 116 44 L116 198 L100 212 L100 320 Z" stroke-width="1.5" style="fill: var(--card); stroke: var(--sep)"></path>
+<rect x="50" y="206" width="50" height="6" rx="2" style="fill: var(--label2)"></rect>
+<path d="M57 320 L57 209 L52 160" stroke-width="1.6" style="stroke: {{c0}}"></path>
+<path d="M69 320 L69 209 L52 72" stroke-width="2.2" style="stroke: {{c1}}"></path>
+<path d="M81 320 L81 209 L98 72" stroke-width="1.9" style="stroke: {{c2}}"></path>
+<path d="M93 320 L93 209 L98 160" stroke-width="1.5" style="stroke: {{c3}}"></path>
+<circle cx="52" cy="160" r="5" style="fill: var(--label2)"></circle>
+<circle cx="52" cy="72" r="5" style="fill: var(--label2)"></circle>
+<circle cx="98" cy="72" r="5" style="fill: var(--label2)"></circle>
+<circle cx="98" cy="160" r="5" style="fill: var(--label2)"></circle>
+</svg>
+</sc-if>
+<sc-for list="{{strings}}" as="s" hint-placeholder-count="6">
+<button onClick="{{s.tap}}" aria-label="{{s.aria}}" style="position: absolute; left: {{s.left}}px; top: {{s.top}}px; width: 84px; height: 52px; display: flex; flex-direction: {{s.dir}}; align-items: center; gap: 10px">
+<span style="width: 50px; height: 50px; box-sizing: border-box; border-radius: 25px; display: flex; align-items: center; justify-content: center; font-family: ui-rounded, 'SF Pro Rounded', -apple-system, system-ui, sans-serif; font-size: 20px; font-weight: 700; background: {{s.bg}}; color: {{s.fg}}; border: 2px solid {{s.border}}">{{s.note}}</span>
+<span style="width: 24px; text-align: center; font-size: 13px; font-weight: 500; color: var(--label2)">{{s.number}}</span>
+<sc-if value="{{s.locked}}" hint-placeholder-val="{{false}}">
+<span style="position: absolute; top: -4px; left: {{s.badgeLeft}}px; width: 20px; height: 20px; border-radius: 10px; background: var(--bg); display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6.5" width="8" height="6" rx="1.5"></rect><path d="M4.8 6.5V4.6a2.2 2.2 0 0 1 4.4 0v1.9"></path></svg>
+</span>
+</sc-if>
+<sc-if value="{{s.done}}" hint-placeholder-val="{{false}}">
+<span style="position: absolute; top: -4px; left: {{s.badgeLeft}}px; width: 20px; height: 20px; border-radius: 10px; background: var(--ok); color: var(--on-ok); display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.5l2.3 2.3L9.5 3.8"></path></svg>
+</span>
+</sc-if>
+</button>
+</sc-for>
+</div>
+
+<div style="position: relative; height: 48px; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{showTone}}" hint-placeholder-val="{{false}}">
+<button onClick="{{playActiveTone}}" style="height: 44px; padding: 0 20px; border-radius: 22px; background: var(--fill); display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7v4h2.8l3.7 3V4L5.3 7H2.5zM12 6.5a3.5 3.5 0 0 1 0 5M14 4.3a6.5 6.5 0 0 1 0 9.4"></path></svg>
+<span>{{toneLabel}}</span>
+</button>
+</sc-if>
+</div>
+</div>
+
+<!-- MODE -->
+<div style="position: relative; flex: none; padding: 4px 16px 0">
+<div role="group" aria-label="Mode" style="height: 44px; box-sizing: border-box; padding: 3px; border-radius: 12px; background: var(--fill); display: flex; gap: 2px">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+<button onClick="{{m.pick}}" aria-pressed="{{m.selected}}" style="flex: 1; border-radius: 9px; font-size: 15px; font-weight: {{m.weight}}; background: {{m.bg}}; box-shadow: {{m.shadow}}">{{m.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="height: 34px; flex: none"></div>
+
+<!-- TUNING SHEET -->
+<sc-if value="{{sheetTuning}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end">
+<button onClick="{{closeSheet}}" aria-label="Close tuning" style="position: absolute; inset: 0; background: rgba(0,0,0,.45)"></button>
+<div style="position: relative; height: 680px; background: var(--bg); border-radius: 28px 28px 0 0; display: flex; flex-direction: column; box-shadow: 0 -1px 0 var(--sep)">
+<div style="flex: none; height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 20px">
+<div style="font-size: 17px; font-weight: 600">Tuning</div>
+<button onClick="{{closeSheet}}" style="height: 44px; padding: 0 12px; font-size: 17px; font-weight: 600">Done</button>
+</div>
+<div style="flex: none; padding: 0 16px 12px">
+<div role="group" aria-label="Instrument" style="height: 44px; box-sizing: border-box; padding: 3px; border-radius: 12px; background: var(--fill); display: flex; gap: 2px">
+<sc-for list="{{instruments}}" as="m" hint-placeholder-count="2">
+<button onClick="{{m.pick}}" aria-pressed="{{m.selected}}" style="flex: 1; border-radius: 9px; font-size: 15px; font-weight: {{m.weight}}; background: {{m.bg}}; box-shadow: {{m.shadow}}">{{m.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 34px">
+<div style="background: var(--card); border-radius: 14px; overflow: hidden">
+<sc-for list="{{tunings}}" as="p" hint-placeholder-count="6">
+<button onClick="{{p.pick}}" aria-pressed="{{p.selected}}" style="width: 100%; min-height: 60px; box-sizing: border-box; padding: 9px 16px; display: flex; align-items: center; justify-content: space-between; text-align: left; border-bottom: 1px solid var(--sep)">
+<span style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 17px">{{p.label}}</span>
+<span style="font-size: 13px; color: var(--label2); letter-spacing: .5px">{{p.notes}}</span>
+</span>
+<sc-if value="{{p.selected}}" hint-placeholder-val="{{false}}">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+</sc-if>
+</button>
+</sc-for>
+</div>
+<sc-if value="{{isCustom}}" hint-placeholder-val="{{false}}">
+<div style="margin-top: 20px">
+<div style="font-size: 13px; color: var(--label2); padding: 0 16px 6px; text-transform: uppercase; letter-spacing: .3px">Custom strings</div>
+<div style="background: var(--card); border-radius: 14px; overflow: hidden">
+<sc-for list="{{customRows}}" as="c" hint-placeholder-count="6">
+<div style="height: 52px; padding: 0 8px 0 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--sep)">
+<span style="font-size: 17px">String {{c.number}}</span>
+<span style="display: flex; align-items: center; gap: 4px">
+<button onClick="{{c.down}}" aria-label="{{c.downAria}}" style="width: 44px; height: 44px; border-radius: 10px; background: var(--fill); font-size: 22px">−</button>
+<span style="width: 56px; text-align: center; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums">{{c.note}}</span>
+<button onClick="{{c.up}}" aria-label="{{c.upAria}}" style="width: 44px; height: 44px; border-radius: 10px; background: var(--fill); font-size: 22px">+</button>
+</span>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+</div>
+</div>
+</div>
+</sc-if>
+
+<!-- SETTINGS SHEET -->
+<sc-if value="{{sheetSettings}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end">
+<button onClick="{{closeSheet}}" aria-label="Close settings" style="position: absolute; inset: 0; background: rgba(0,0,0,.45)"></button>
+<div style="position: relative; height: 680px; background: var(--bg); border-radius: 28px 28px 0 0; display: flex; flex-direction: column; box-shadow: 0 -1px 0 var(--sep)">
+<div style="flex: none; height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 20px">
+<div style="font-size: 17px; font-weight: 600">Settings</div>
+<button onClick="{{closeSheet}}" style="height: 44px; padding: 0 12px; font-size: 17px; font-weight: 600">Done</button>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 34px; display: flex; flex-direction: column; gap: 22px">
+
+<div>
+<div style="font-size: 13px; color: var(--label2); padding: 0 16px 6px; text-transform: uppercase; letter-spacing: .3px">Calibration</div>
+<div style="background: var(--card); border-radius: 14px; padding: 6px 8px 12px 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<span style="font-size: 17px">A4</span>
+<span style="display: flex; align-items: center; gap: 4px">
+<button onClick="{{a4Down}}" aria-label="Lower A4 by 1 hertz" style="width: 44px; height: 44px; border-radius: 10px; background: var(--fill); font-size: 22px">−</button>
+<span style="width: 76px; text-align: center; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums">{{a4}} Hz</span>
+<button onClick="{{a4Up}}" aria-label="Raise A4 by 1 hertz" style="width: 44px; height: 44px; border-radius: 10px; background: var(--fill); font-size: 22px">+</button>
+</span>
+</div>
+<div style="display: flex; gap: 8px; padding-right: 8px">
+<sc-for list="{{a4Presets}}" as="a" hint-placeholder-count="4">
+<button onClick="{{a.pick}}" aria-pressed="{{a.selected}}" style="flex: 1; height: 52px; border-radius: 12px; background: {{a.bg}}; color: {{a.fg}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px">
+<span style="font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums">{{a.hz}}</span>
+<span style="font-size: 11px">{{a.name}}</span>
+</button>
+</sc-for>
+</div>
+</div>
+<div style="font-size: 13px; line-height: 1.35; color: var(--label2); padding: 6px 16px 0">Sets the pitch of A4. Every string target and reference tone follows it.</div>
+</div>
+
+<div>
+<div style="font-size: 13px; color: var(--label2); padding: 0 16px 6px; text-transform: uppercase; letter-spacing: .3px">In-tune tolerance</div>
+<div role="group" aria-label="In-tune tolerance" style="height: 44px; box-sizing: border-box; padding: 3px; border-radius: 12px; background: var(--fill); display: flex; gap: 2px">
+<sc-for list="{{tolerances}}" as="m" hint-placeholder-count="2">
+<button onClick="{{m.pick}}" aria-pressed="{{m.selected}}" style="flex: 1; border-radius: 9px; font-size: 15px; font-weight: {{m.weight}}; background: {{m.bg}}; box-shadow: {{m.shadow}}">{{m.label}}</button>
+</sc-for>
+</div>
+<div style="font-size: 13px; line-height: 1.35; color: var(--label2); padding: 6px 16px 0">Fine narrows the green zone on the dial and shows tenths of a cent. Good for intonation work, slower for a quick tune-up.</div>
+</div>
+
+<div>
+<div style="background: var(--card); border-radius: 14px; overflow: hidden">
+<div style="height: 52px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between">
+<span style="font-size: 17px">Audio diagnostics</span>
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--label2)"><path d="M5 3l4 4-4 4"></path></svg>
+</div>
+</div>
+<div style="font-size: 13px; line-height: 1.35; color: var(--label2); padding: 6px 16px 0">Audio stays on your device. Nothing is recorded or uploaded.</div>
+</div>
+
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+
+<!-- SIMULATOR -->
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px; padding-top: 8px">
+<div>
+<div style="font-size: 20px; font-weight: 700">Simulator</div>
+<div style="font-size: 14px; line-height: 1.45; color: #4A4A4F; margin-top: 4px">Stands in for the microphone. Pluck a string, then turn the peg until the phone confirms it.</div>
+</div>
+
+<div style="background: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 13px; font-weight: 600; color: #4A4A4F">1 · Pluck a string (lands out of tune)</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{plucks}}" as="k" hint-placeholder-count="6">
+<button onClick="{{k.pluck}}" disabled="{{simDisabled}}" style="min-width: 44px; height: 44px; padding: 0 10px; border-radius: 10px; background: #1C1C1E; color: #FFFFFF; font-size: 15px; font-weight: 600">{{k.label}}</button>
+</sc-for>
+</div>
+<button onClick="{{silence}}" disabled="{{noSound}}" style="align-self: flex-start; height: 44px; padding: 0 14px; border-radius: 10px; background: #E9E9EC; font-size: 15px; font-weight: 600">Let it fall silent</button>
+</div>
+
+<div style="background: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<label for="peg" style="font-size: 13px; font-weight: 600; color: #4A4A4F">2 · Turn the peg</label>
+<input id="peg" type="range" min="-30" max="30" step="0.5" value="{{pegValue}}" onChange="{{onPeg}}" disabled="{{noSound}}" style="width: 100%; height: 44px; margin: 0; accent-color: #1C1C1E">
+<div style="display: flex; justify-content: space-between; font-size: 13px; color: #4A4A4F; font-variant-numeric: tabular-nums">
+<span>looser</span>
+<span>{{pegText}}</span>
+<span>tighter</span>
+</div>
+</div>
+
+<div style="background: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 13px; font-weight: 600; color: #4A4A4F">Microphone permission</div>
+<div style="display: flex; gap: 8px">
+<sc-for list="{{micChoices}}" as="k" hint-placeholder-count="2">
+<button onClick="{{k.pick}}" aria-pressed="{{k.selected}}" style="flex: 1; height: 44px; border-radius: 10px; background: {{k.bg}}; color: {{k.fg}}; font-size: 15px; font-weight: 600">{{k.label}}</button>
+</sc-for>
+</div>
+</div>
+
+<div style="font-size: 13px; line-height: 1.5; color: #4A4A4F">
+On the phone: tap a string to lock onto it, switch modes at the bottom, open the tuning name or the settings button at the top. Light and dark appearance is in Tweaks.
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"appearance":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":800,"height":900}}'>
+class Component extends DCLogic {
+  state = {
+    instrument: 'guitar',
+    tuningId: 'standard',
+    custom: { guitar: [40, 45, 50, 55, 59, 64], ukulele: [67, 60, 64, 69] },
+    mode: 'auto',
+    locked: null,
+    guidedIndex: 0,
+    progress: [],
+    sim: null,
+    inTune: false,
+    fine: false,
+    a4: 440,
+    mic: true,
+    sheet: null,
+    tone: null
+  };
+
+  componentWillUnmount() {
+    clearTimeout(this.tConfirm); clearTimeout(this.tAdvance); clearTimeout(this.tTone);
+  }
+
+  presets(inst) {
+    if (inst === 'ukulele') return [
+      { id: 'high-g', label: 'High G', midi: [67, 60, 64, 69] },
+      { id: 'low-g', label: 'Low G', midi: [55, 60, 64, 69] },
+      { id: 'baritone', label: 'Baritone', midi: [50, 55, 59, 64] },
+      { id: 'd-tuning', label: 'D tuning', midi: [69, 62, 66, 71] }
+    ];
+    return [
+      { id: 'standard', label: 'Standard', midi: [40, 45, 50, 55, 59, 64] },
+      { id: 'drop-d', label: 'Drop D', midi: [38, 45, 50, 55, 59, 64] },
+      { id: 'drop-c', label: 'Drop C', midi: [36, 43, 48, 53, 57, 62] },
+      { id: 'drop-b', label: 'Drop B', midi: [35, 42, 47, 52, 56, 61] },
+      { id: 'drop-a', label: 'Drop A', midi: [33, 40, 45, 50, 54, 59] },
+      { id: 'half-down', label: 'Half step down', midi: [39, 44, 49, 54, 58, 63] },
+      { id: 'full-down', label: 'Full step down', midi: [38, 43, 48, 53, 57, 62] },
+      { id: 'dadgad', label: 'DADGAD', midi: [38, 45, 50, 55, 57, 62] },
+      { id: 'open-d', label: 'Open D', midi: [38, 45, 50, 54, 57, 62] },
+      { id: 'open-g', label: 'Open G', midi: [38, 43, 50, 55, 59, 62] }
+    ];
+  }
+  name(m) { return ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][((m % 12) + 12) % 12]; }
+  oct(m) { return Math.floor(m / 12) - 1; }
+  freq(m, s) { return (s || this.state).a4 * Math.pow(2, (m - 69) / 12); }
+  midi(s) {
+    s = s || this.state;
+    if (s.tuningId === 'custom') return s.custom[s.instrument];
+    const p = this.presets(s.instrument).find((x) => x.id === s.tuningId);
+    return (p || this.presets(s.instrument)[0]).midi;
+  }
+  tol(s) { return (s || this.state).fine ? 2 : 5; }
+  targetIndex(s) {
+    if (s.mode === 'chromatic') return null;
+    if (s.mode === 'guided') return s.guidedIndex;
+    if (s.locked != null) return s.locked;
+    return s.sim ? s.sim.idx : null;
+  }
+  reading(s) {
+    if (!s.sim || !s.mic) return null;
+    const ti = this.targetIndex(s);
+    const heard = this.freq(s.sim.midi, s) * Math.pow(2, s.sim.offset / 1200);
+    if (ti == null) return { hasTarget: false, cents: s.sim.offset, midi: s.sim.midi, heard: heard };
+    const tm = this.midi(s)[ti];
+    return { hasTarget: true, cents: (s.sim.midi - tm) * 100 + s.sim.offset, midi: tm, heard: heard };
+  }
+
+  // Confirmation needs 400 ms of continuous evidence inside the tolerance.
+  recheck = () => {
+    clearTimeout(this.tConfirm);
+    const s = this.state;
+    const r = this.reading(s);
+    if (r && r.hasTarget && Math.abs(r.cents) <= this.tol(s)) {
+      if (!s.inTune) this.tConfirm = setTimeout(this.confirm, 400);
+    } else if (s.inTune) {
+      this.setState({ inTune: false });
+    }
+  };
+  confirm = () => {
+    const s = this.state;
+    if (s.mode !== 'guided') { this.setState({ inTune: true }); return; }
+    const progress = this.midi(s).map((_, i) => !!s.progress[i] || i === s.guidedIndex);
+    this.setState({ inTune: true, progress: progress });
+    clearTimeout(this.tAdvance);
+    this.tAdvance = setTimeout(() => {
+      const next = progress.findIndex((d) => !d);
+      if (next >= 0) this.setState({ guidedIndex: next, sim: null, inTune: false });
+    }, 1100);
+  };
+  apply(patch) { this.setState(patch); setTimeout(this.recheck, 0); }
+  clear(patch) {
+    clearTimeout(this.tAdvance);
+    this.apply(Object.assign({ sim: null, inTune: false, locked: null, guidedIndex: 0, progress: [] }, patch));
+  }
+
+  playTone(i) {
+    const f = this.freq(this.midi()[i]);
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ac = this.ac || new AC();
+      const t = this.ac.currentTime;
+      const o = this.ac.createOscillator();
+      const g = this.ac.createGain();
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.3, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+      o.connect(g); g.connect(this.ac.destination);
+      o.start(t); o.stop(t + 1.9);
+    } catch (e) {}
+    this.setState({ tone: i });
+    clearTimeout(this.tTone);
+    this.tTone = setTimeout(() => this.setState({ tone: null }), 1800);
+  }
+
+  seg(label, selected, pick) {
+    return {
+      label: label, selected: selected, pick: pick,
+      weight: selected ? 600 : 500,
+      bg: selected ? 'var(--seg)' : 'transparent',
+      shadow: selected ? '0 1px 3px rgba(0,0,0,.2)' : 'none'
+    };
+  }
+
+  renderVals() {
+    const s = this.state;
+    const midi = this.midi(s);
+    const n = midi.length;
+    const tol = this.tol(s);
+    const r = this.reading(s);
+    const ti = this.targetIndex(s);
+    const aimed = s.mode !== 'chromatic';
+    const near = !!r && Math.abs(r.cents) <= tol;
+    const confirmed = !!r && r.hasTarget && s.inTune;
+
+    // Colour means one thing: green is in tune, amber is not. Chromatic has no verdict.
+    let stateColor = 'var(--label)';
+    if (r && r.hasTarget) stateColor = near ? 'var(--ok)' : 'var(--off)';
+
+    const ticks = [];
+    for (let c = -20; c <= 20; c += 2) {
+      const inZone = aimed && Math.abs(c) <= tol;
+      ticks.push({
+        deg: c * 3.9,
+        len: c === 0 ? 24 : (c % 10 === 0 ? 18 : 12),
+        color: inZone ? (confirmed ? 'var(--ok)' : 'var(--ok-dim)') : 'var(--tick)'
+      });
+    }
+
+    let noteName = '–', noteOct = '', noteColor = 'var(--label3)';
+    if (r) { noteName = this.name(r.midi); noteOct = String(this.oct(r.midi)); noteColor = stateColor; }
+    else if (aimed && ti != null) { noteName = this.name(midi[ti]); noteOct = String(this.oct(midi[ti])); }
+
+    const fmt = (c) => (c > 0 ? '+' : c < 0 ? '−' : '') + Math.abs(c).toFixed(s.fine ? 1 : 0);
+    let centsText = ' ', guideText = 'Play one string and let it ring', guideColor = 'var(--label2)';
+    let showCheck = false, showUp = false, showDown = false, hzText = '';
+    if (r) {
+      centsText = fmt(r.cents) + ' cents';
+      guideColor = 'var(--label)';
+      if (!r.hasTarget) { guideText = near ? 'On pitch' : (r.cents < 0 ? 'Flat' : 'Sharp'); }
+      else if (confirmed) { guideText = 'In tune'; guideColor = 'var(--ok)'; showCheck = true; }
+      else if (near) { guideText = 'Hold it…'; guideColor = 'var(--ok)'; }
+      else if (r.cents < 0) { guideText = 'Tune up'; showUp = true; }
+      else { guideText = 'Tune down'; showDown = true; }
+      hzText = 'Heard ' + r.heard.toFixed(1) + ' Hz  ·  ' + (r.hasTarget ? 'Target ' : 'Equal temperament ') + this.freq(r.midi, s).toFixed(1) + ' Hz';
+    } else if (!aimed) {
+      hzText = 'Names the nearest note';
+    } else if (ti != null) {
+      hzText = 'Target ' + this.freq(midi[ti], s).toFixed(1) + ' Hz';
+    } else {
+      hzText = 'Listening for any open string';
+    }
+
+    const allDone = s.mode === 'guided' && midi.every((_, i) => s.progress[i]);
+    if (allDone && !r) guideText = 'All strings tuned';
+
+    const strings = midi.map((m, i) => {
+      const active = aimed && ti === i;
+      const done = s.mode === 'guided' && !!s.progress[i];
+      let bg = 'var(--fill)', fg = 'var(--label)', border = 'transparent';
+      if (active && confirmed) { bg = 'var(--ok)'; fg = 'var(--on-ok)'; }
+      else if (active) { bg = 'var(--label)'; fg = 'var(--inv)'; }
+      else if (s.tone === i) { border = 'var(--label)'; }
+      const label = this.name(m) + this.oct(m);
+      const half = n / 2, left = i < half;
+      const row = left ? half - 1 - i : i - half;
+      const centre = n === 6 ? 36 + row * 72 : 72 + row * 88;
+      return {
+        left: left ? 16 : 258, top: centre - 26, dir: left ? 'row-reverse' : 'row', badgeLeft: left ? 68 : 34,
+        note: this.name(m), number: n - i, bg: bg, fg: fg, border: border,
+        locked: s.mode === 'auto' && s.locked === i, done: done,
+        aria: 'String ' + (n - i) + ', ' + label + (done ? ', tuned' : '') + (s.mode === 'auto' && s.locked === i ? ', locked' : ''),
+        tap: () => {
+          if (s.mode === 'chromatic') return this.playTone(i);
+          if (s.mode === 'guided') return this.apply({ guidedIndex: i, sim: null, inTune: false });
+          this.apply({ locked: s.locked === i ? null : i, sim: null, inTune: false });
+        }
+      };
+    });
+
+    let caption = '', showCaptionAction = false, captionActionLabel = '', captionAction = () => {};
+    if (s.mode === 'chromatic') caption = 'Tap a string to hear its reference tone';
+    else if (s.mode === 'guided') {
+      caption = s.progress.filter(Boolean).length + ' of ' + n + ' tuned';
+      showCaptionAction = true; captionActionLabel = 'Restart';
+      captionAction = () => this.clear({});
+    } else if (s.locked != null) {
+      caption = 'Locked on string ' + (n - s.locked);
+      showCaptionAction = true; captionActionLabel = 'Unlock';
+      captionAction = () => this.apply({ locked: null, sim: null, inTune: false });
+    }
+
+    const toneIdx = s.mode === 'guided' ? s.guidedIndex : (s.mode === 'auto' ? s.locked : null);
+    const toneName = toneIdx != null ? this.name(midi[toneIdx]) + this.oct(midi[toneIdx]) : '';
+
+    const presets = this.presets(s.instrument);
+    const tunings = presets.map((p) => ({
+      label: p.label, notes: p.midi.map((m) => this.name(m)).join('  '),
+      selected: s.tuningId === p.id,
+      pick: () => this.clear({ tuningId: p.id })
+    })).concat([{
+      label: 'Custom', notes: s.custom[s.instrument].map((m) => this.name(m)).join('  '),
+      selected: s.tuningId === 'custom',
+      pick: () => this.clear({ tuningId: 'custom' })
+    }]);
+    const current = presets.find((p) => p.id === s.tuningId);
+
+    const bump = (i, d) => () => {
+      const arr = s.custom[s.instrument].slice();
+      arr[i] = Math.max(33, Math.min(83, arr[i] + d));
+      const custom = Object.assign({}, s.custom); custom[s.instrument] = arr;
+      this.clear({ custom: custom });
+    };
+    const customRows = s.custom[s.instrument].map((m, i) => ({
+      number: n - i, note: this.name(m) + this.oct(m),
+      down: bump(i, -1), up: bump(i, 1),
+      downAria: 'Lower string ' + (n - i) + ' by a semitone',
+      upAria: 'Raise string ' + (n - i) + ' by a semitone'
+    }));
+
+    const chip = (on) => ({ bg: on ? 'var(--label)' : 'var(--fill)', fg: on ? 'var(--inv)' : 'var(--label)' });
+    const a4Presets = [[415, 'Baroque'], [432, 'Verdi'], [440, 'Standard'], [442, 'Orchestra']].map((a) =>
+      Object.assign({ hz: a[0], name: a[1], selected: s.a4 === a[0], pick: () => this.apply({ a4: a[0] }) }, chip(s.a4 === a[0])));
+
+    const simChip = (on) => ({ bg: on ? '#1C1C1E' : '#E9E9EC', fg: on ? '#FFFFFF' : '#1C1C1E' });
+
+    const lineColor = (i) => (aimed && ti === i) ? (confirmed ? 'var(--ok)' : 'var(--label)') : 'var(--tick)';
+    return {
+      isGuitar: n === 6, isUke: n === 4,
+      c0: lineColor(0), c1: lineColor(1), c2: lineColor(2), c3: lineColor(3), c4: lineColor(4), c5: lineColor(5),
+      theme: this.props.appearance === 'light' ? 'light' : 'dark',
+      tuningTitle: (s.instrument === 'guitar' ? 'Guitar' : 'Ukulele') + ' · ' + (current ? current.label : 'Custom'),
+      openTuning: () => this.setState({ sheet: 'tuning' }),
+      openSettings: () => this.setState({ sheet: 'settings' }),
+      closeSheet: () => this.setState({ sheet: null }),
+      sheetTuning: s.sheet === 'tuning', sheetSettings: s.sheet === 'settings',
+      micOn: s.mic, micOff: !s.mic,
+      grantMic: () => this.apply({ mic: true }),
+      ticks: ticks,
+      needleDeg: r ? Math.max(-20, Math.min(20, r.cents)) * 3.9 : 0,
+      needleOpacity: r ? 1 : 0,
+      stateColor: stateColor,
+      noteName: noteName, noteOct: noteOct, noteColor: noteColor,
+      noteAria: r ? noteName + noteOct + ', ' + centsText + ', ' + guideText : guideText,
+      centsText: centsText, guideText: guideText, guideColor: guideColor,
+      showCheck: showCheck, showUp: showUp, showDown: showDown, hzText: hzText,
+      caption: caption, showCaptionAction: showCaptionAction, captionActionLabel: captionActionLabel, captionAction: captionAction,
+      strings: strings,
+      showTone: toneIdx != null,
+      toneLabel: s.tone != null && s.tone === toneIdx ? 'Playing ' + toneName + '…' : 'Play ' + toneName + ' reference tone',
+      playActiveTone: () => { if (toneIdx != null) this.playTone(toneIdx); },
+      modes: [['auto', 'Auto'], ['guided', 'Guided'], ['chromatic', 'Chromatic']].map((m) =>
+        this.seg(m[1], s.mode === m[0], () => this.clear({ mode: m[0] }))),
+      instruments: [['guitar', 'Guitar'], ['ukulele', 'Ukulele']].map((m) =>
+        this.seg(m[1], s.instrument === m[0], () => this.clear({ instrument: m[0], tuningId: m[0] === 'guitar' ? 'standard' : 'high-g' }))),
+      tunings: tunings, isCustom: s.tuningId === 'custom', customRows: customRows,
+      a4: s.a4,
+      a4Down: () => this.apply({ a4: Math.max(415, s.a4 - 1) }),
+      a4Up: () => this.apply({ a4: Math.min(466, s.a4 + 1) }),
+      a4Presets: a4Presets,
+      tolerances: [[false, 'Standard ±5¢'], [true, 'Fine ±2¢']].map((m) =>
+        this.seg(m[1], s.fine === m[0], () => this.apply({ fine: m[0], inTune: false }))),
+      plucks: midi.map((m, i) => ({
+        label: this.name(m) + this.oct(m),
+        pluck: () => {
+          const off = (Math.random() < 0.5 ? -1 : 1) * (9 + Math.round(Math.random() * 12));
+          clearTimeout(this.tAdvance);
+          this.apply({ sim: { idx: i, midi: m, offset: off }, inTune: false });
+        }
+      })),
+      simDisabled: !s.mic,
+      noSound: !s.sim || !s.mic,
+      silence: () => this.apply({ sim: null, inTune: false }),
+      pegValue: s.sim ? s.sim.offset : 0,
+      pegText: s.sim ? fmt(s.sim.offset) + ' cents' : 'no sound',
+      onPeg: (e) => {
+        if (!this.state.sim) return;
+        const v = parseFloat(e.target.value);
+        this.apply({ sim: Object.assign({}, this.state.sim, { offset: v }) });
+      },
+      micChoices: [[true, 'Allowed'], [false, 'Denied']].map((m) =>
+        Object.assign({ label: m[1], selected: s.mic === m[0], pick: () => this.apply({ mic: m[0], sim: null, inTune: false }) }, simChip(s.mic === m[0])))
+    };
+  }
+}
+</script>
+</body>
+</html>

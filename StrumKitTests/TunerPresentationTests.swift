@@ -176,35 +176,20 @@ struct TunerPresentationTests {
         #expect(TunerPresentation.guidanceText(for: sustained, feedback: .tracking) == "Still ringing — hold to check")
     }
 
-    @Test("The readout names a String as TARGET and a Note as EQUAL TEMP")
-    func testMeasuredAgainstLabelsEachKindHonestly() {
+    @Test("The frequency line names the Reading's actual aim and handles idle modes")
+    func frequencyLineNamesEachAimHonestly() {
         let target = StringTarget(note: "A4", midi: 69, frequency: 440.0, number: 1)
-
-        // A Reading measured against a String: that is what the player is aiming at.
-        let withTarget = TunerPresentation.measuredAgainst(
+        let withTarget = TunerPresentation.frequencyLine(
             for: makeReading(cents: 3.0), selectedTarget: nil, mode: .auto)
-        #expect(withTarget.label == "TARGET")
-        #expect(withTarget.value == "A4 · 440.0 Hz")
-
-        // A chromatic Reading: the equal-tempered Note is what the cents are a
-        // distance from. It is not a target, and calling it one is the claim this split
-        // exists to remove — so the column says EQUAL TEMP even though a String was
-        // previously selected and would otherwise be the obvious thing to print.
-        let withNote = TunerPresentation.measuredAgainst(
+        #expect(withTarget == "Heard 440.0 Hz · Target 440.0 Hz")
+        #expect(dial(makeReading(cents: 3)).hzText == withTarget)
+        let withNote = TunerPresentation.frequencyLine(
             for: makeChromaticReading(midi: 64, frequency: 323.0, cents: 3.0), selectedTarget: target, mode: .chromatic)
-        #expect(withNote.label == "EQUAL TEMP")
-        #expect(withNote.value == "E4 · 329.6 Hz",
-                "The Note's own frequency under the calibration is the reference, even when a String was previously selected")
-
-        // Nothing sounding: the String the mode is aiming at, or in chromatic mode the
-        // nearest Note, which is the only pitch the mode can name on its own.
-        #expect(TunerPresentation.measuredAgainst(for: nil, selectedTarget: target, mode: .manual)
-            == TunerPresentation.MeasuredAgainst(label: "TARGET", value: "A4 · 440.0 Hz"))
-        #expect(TunerPresentation.measuredAgainst(for: nil, selectedTarget: target, mode: .chromatic)
-            == TunerPresentation.MeasuredAgainst(label: "EQUAL TEMP", value: "Nearest note"),
-            "A chromatic Reading's absence must not fall back to naming a String")
-        #expect(TunerPresentation.measuredAgainst(for: nil, selectedTarget: nil, mode: .auto)
-            == TunerPresentation.MeasuredAgainst(label: "TARGET", value: "Any open string"))
+        #expect(withNote == "Heard 323.0 Hz · Equal temperament 329.6 Hz")
+        #expect(dial(makeChromaticReading(midi: 64, frequency: 323, cents: 3), mode: .chromatic).hzText == withNote)
+        #expect(TunerPresentation.frequencyLine(for: nil, selectedTarget: target, mode: .manual) == "Target 440.0 Hz")
+        #expect(TunerPresentation.frequencyLine(for: nil, selectedTarget: target, mode: .chromatic) == "Names the nearest note")
+        #expect(TunerPresentation.frequencyLine(for: nil, selectedTarget: nil, mode: .auto) == "Listening for any open string")
     }
 
     @Test("A Reading names one thing only, and the type says which")
@@ -229,11 +214,11 @@ struct TunerPresentationTests {
         #expect(ReadingAim.target(target, inTune: true) != ReadingAim.note(note))
     }
 
-    @Test("Recovered opacity is dimmer than fresh and dimmer than a hold in progress")
-    func testRecoveredOpacityIsDistinct() {
+    @Test("Sustained opacity is dimmer than fresh and dimmer than a hold in progress")
+    func sustainedOpacityIsDistinct() {
         #expect(TunerPresentation.sustainedOpacity < 1.0)
         #expect(TunerPresentation.sustainedOpacity > TunerPresentation.minHoldOpacity,
-                "Recovered evidence should still be clearly visible")
+                "Sustained evidence should still be clearly visible")
     }
 
     @Test("Display hold duration tracks the tracker's hold duration")
@@ -242,7 +227,7 @@ struct TunerPresentationTests {
                 "The tracker decides when a held reading stops; the view must expire it at the same moment")
     }
 
-    @Test("TunerViewModel dims the needle for Sustained evidence")
+    @Test("The dial dims the ViewModel's Reading for Sustained evidence")
     @MainActor
     func testViewModelNeedleOpacityForSustainedReading() {
         let session = TunerAnalysisSession()
@@ -273,7 +258,7 @@ struct TunerPresentationTests {
         #expect(vm.currentReading?.evidence == .sustained)
         // The Reading is Fresh, so the fade the display derives is 1.0 and the only
         // thing dimming the needle is the Evidence behind it.
-        #expect(vm.needleOpacity(holdFade: 1.0) == TunerPresentation.sustainedOpacity)
+        #expect(dial(vm.currentReading).opacity == TunerPresentation.sustainedOpacity)
     }
 
     @Test("TunerViewModel hold presentation retains reading without premature expiration")
@@ -349,4 +334,93 @@ struct TunerPresentationTests {
             #expect(TunerPresentation.holdOpacity(for: vm.currentReading, now: CACurrentMediaTime()) >= TunerPresentation.minHoldOpacity)
         }
     }
+    private func dial(_ reading: TunerReading? = nil, precision: Bool = false,
+                      mode: TunerMode = .auto, lastTone: ToneMemory? = nil,
+                      readoutCents: Double? = nil) -> TunerPresentation.Dial {
+        TunerPresentation.dial(reading: reading, lastTone: lastTone, feedback: .ready,
+                               precision: precision, selectedTarget: nil, mode: mode,
+                               holdFade: 0.4, readoutCents: readoutCents)
+    }
+
+    @Test("Held and Sustained dimming combine without restoring authority")
+    func heldSustainedOpacity() {
+        let reading = makeReading(freshness: .held, evidence: .sustained)
+        for now in [10.0, 10.5, 11.0, 12.0] {
+            let fade = TunerPresentation.holdOpacity(for: reading, now: now)
+            let result = TunerPresentation.dial(reading: reading, lastTone: nil, feedback: .tracking,
+                precision: false, selectedTarget: Self.a4Target, mode: .manual,
+                holdFade: fade, readoutCents: nil)
+            #expect(result.opacity == min(fade, TunerPresentation.sustainedOpacity))
+            #expect(result.guidance == "Last reading — pluck again")
+            #expect(result.icon == nil)
+            #expect(!result.ticks.contains { $0.color == .inTune })
+        }
+    }
+
+    @Test("Dial geometry and tolerance zones follow standard and fine tolerances")
+    func dialGeometry() {
+        let standard = dial()
+        #expect(standard.ticks.count == 21)
+        #expect(standard.ticks.first?.angle == -78)
+        #expect(standard.ticks.last?.angle == 78)
+        #expect(standard.ticks.filter { $0.color == .inTuneDim }.map(\.cents) == [-4, -2, 0, 2, 4])
+        #expect(dial(precision: true).ticks.filter { $0.color == .inTuneDim }.map(\.cents) == [-2, 0, 2])
+        #expect(standard.ticks.first { $0.cents == 0 }?.length == 24)
+        #expect(standard.ticks.first { $0.cents == 10 }?.length == 18)
+    }
+
+    @Test("Dial colour and guidance distinguish proximity from confirmation")
+    func dialVerdicts() {
+        let near = dial(makeReading(cents: 3, inTune: false))
+        #expect(near.stateColor == .inTune)
+        #expect(near.guidance == "Hold it…")
+        #expect(near.icon == nil)
+        let fine = dial(makeReading(cents: 3, inTune: false), precision: true)
+        #expect(fine.stateColor == .offPitch)
+        #expect(fine.icon == "arrow.down")
+        #expect(dial(makeReading(cents: -30, inTune: false)).needleAngle == -78)
+        #expect(dial(makeReading(cents: -30, inTune: false)).icon == "arrow.up")
+        let confirmed = dial(makeReading())
+        #expect(confirmed.icon == "checkmark")
+        #expect(confirmed.ticks.filter { $0.color == .inTune }.count == 5)
+        #expect(confirmed.hzText == "Heard 440.0 Hz · Target 440.0 Hz")
+    }
+
+    @Test("Chromatic dial is monochrome with descriptive guidance")
+    func chromaticDial() {
+        for cents in [-12.0, 0, 12] {
+            let display = dial(makeChromaticReading(cents: cents), mode: .chromatic)
+            #expect(display.stateColor == .label)
+            #expect(display.noteColor == .label)
+            #expect(display.icon == nil)
+            #expect(display.ticks.allSatisfy { $0.color == .tick })
+            #expect(display.guidance == (cents == 0 ? "On pitch" : cents < 0 ? "Flat" : "Sharp"))
+            #expect(display.hzText == "Heard 440.0 Hz · Equal temperament 440.0 Hz")
+        }
+    }
+
+    @Test("Dial preserves evidence guidance, fade, paced cents and last tone")
+    func dialContinuity() {
+        let held = dial(makeReading(freshness: .held))
+        #expect(held.opacity == 0.4)
+        #expect(held.icon == nil)
+        #expect(held.guidance == "Last reading — pluck again")
+        let sustained = dial(makeReading(evidence: .sustained))
+        #expect(sustained.opacity == TunerPresentation.sustainedOpacity)
+        #expect(sustained.icon == nil)
+        #expect(sustained.guidance == "Still ringing — hold to check")
+        let paced = dial(makeReading(cents: 12, inTune: false), precision: true, readoutCents: -1.25)
+        #expect(paced.centsText == "−1.2 cents")
+        #expect(paced.needleAngle == 46.8)
+        #expect(dial(makeReading()).centsText == "0 cents")
+        let memory = dial(lastTone: ToneMemory(note: "E2", frequency: 82.4, source: .reference))
+        #expect(memory.noteName == "E")
+        #expect(memory.octave == "2")
+        #expect(memory.centsText == "Reference tone")
+        #expect(memory.noteColor == .tertiary)
+        #expect(!memory.needleVisible)
+        #expect(dial(mode: .chromatic).hzText == "Names the nearest note")
+        #expect(paced.accessibilityValue.contains("Tune down"))
+    }
+
 }

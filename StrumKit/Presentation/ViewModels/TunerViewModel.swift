@@ -23,9 +23,9 @@ final class TunerViewModel {
     var targets: [StringTarget] { resolved.targets }
     var preferences: TunerPreferences
 
-    /// Whether the readout shows tenths of a cent. A display preference: it changes
-    /// nothing about what is heard, so the analysis is not told and a **Reading** in
-    /// progress carries on.
+    /// Whether the dial uses a ±2-cent green zone and shows tenths of a cent. A display
+    /// preference: it changes nothing about what is heard, so the analysis is not told
+    /// and a **Reading** in progress carries on.
     var precision: Bool { preferences.precision }
 
     // MARK: - What is on display
@@ -53,20 +53,6 @@ final class TunerViewModel {
     /// pure silence, which looks exactly like a broken algorithm.
     var inputLevel: TunerAnalysisSession.InputLevel {
         session.inputLevel
-    }
-
-    /// Opacity the gauge needle should render at, given the hold fade.
-    ///
-    /// The fade itself is the display's: it is derived from the Reading's last-fresh
-    /// time and the display's own timeline, which is why this takes it as an argument
-    /// rather than reading a clock. What is decided here is how the fade and the
-    /// de-emphasis applied to Sustained evidence combine, so an inferred Reading never
-    /// looks as authoritative as a measured one however far through the hold it is.
-    func needleOpacity(holdFade: Double) -> Double {
-        if currentReading?.evidence == .sustained {
-            return min(holdFade, TunerPresentation.sustainedOpacity)
-        }
-        return holdFade
     }
 
     // MARK: - Collaborators

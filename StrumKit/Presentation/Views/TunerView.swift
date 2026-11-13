@@ -1,333 +1,208 @@
 import SwiftUI
 import QuartzCore
 
-/// Master Tuner view implementing the complete chorder native instrument tuner.
 struct TunerView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel = TunerViewModel.live()
     @State private var isShowingSettings = false
+    @State private var isShowingTuning = false
 
-    init() {}
-
-    /// The String the readout should name as the thing being aimed at.
-    ///
-    /// In the guided and locked modes the player has already chosen a String and the
-    /// answer does not depend on what is sounding. In auto mode the answer is whatever
-    /// String the current Reading is measured against — and a chromatic Reading is
-    /// measured against nothing, so there is no String to name. That is not a gap to
-    /// fill with a placeholder: the readout says EQUAL TEMP in that case, which is a
-    /// truer description than any String would be.
     private var activeTarget: StringTarget? {
-        if viewModel.config.mode == .guided {
-            let index = min(viewModel.guidedTargetIndex, viewModel.targets.count - 1)
-            return viewModel.targets[index]
-        } else if viewModel.config.mode == .manual {
-            let index = min(viewModel.config.selectedString, viewModel.targets.count - 1)
-            return viewModel.targets[index]
-        }
-        guard case .target(let target, _) = viewModel.currentReading?.aim else { return nil }
-        return target
+        guard let index = highlightedStringIndex, viewModel.targets.indices.contains(index) else { return nil }
+        return viewModel.targets[index]
     }
 
-    /// The String the grid should highlight as the one being tuned.
-    ///
-    /// Auto mode follows the Reading, and a chromatic Reading names a Note rather than a
-    /// String, so nothing is highlighted — there is no String on the instrument the
-    /// player is currently being told to reach for.
     private var highlightedStringIndex: Int? {
-        if viewModel.config.mode == .guided { return viewModel.guidedTargetIndex }
-        if viewModel.config.mode == .manual { return viewModel.config.selectedString }
-        guard case .target(let target, _) = viewModel.currentReading?.aim else { return nil }
-        return viewModel.targets.firstIndex(of: target)
+        TunerPresentation.highlightedStringIndex(config: viewModel.config, targets: viewModel.targets,
+            guidedTargetIndex: viewModel.guidedTargetIndex, reading: viewModel.currentReading)
     }
 
-    /// Whether the display may declare a String in tune right now.
-    ///
-    /// `false` in chromatic mode, where the Reading carries no verdict to show. The
-    /// gauge then colours the needle by the direction of the deviation instead of
-    /// turning green, and the haptic never fires — a chromatic tuner has no peg to
-    /// tell anyone about.
-    private var showsInTuneVerdict: Bool {
-        viewModel.currentReading?.inTune ?? false
-    }
-
-    /// When the display recomputes the hold fade.
-    ///
-    /// Only a Held reading fades, so that is the only time the timeline needs to run:
-    /// paused whenever the Reading is Fresh or absent, there is nothing to recompute and
-    /// nothing running to recompute it with. The floor on the interval is the rate the
-    /// fade was previously polled at, so a given moment of the hold still looks the
-    /// same — the ticks now belong to the display rather than to the ViewModel.
     private var holdFadeSchedule: AnimationTimelineSchedule {
         .animation(minimumInterval: 1.0 / 30.0, paused: viewModel.currentReading?.freshness != .held)
     }
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                TunerTheme.background
-                    .ignoresSafeArea()
-
-                VStack(spacing: 12) {
-                    // 1. Header (Instrument switch & Tuning preset)
-                    headerControls
-
-                    // 2. Hardware Display (Gauge, Readout, Guidance)
-                    hardwareDisplaySection
-
-                    // 3. Mode Bar (Auto, Guided, Chromatic & Precision toggle)
-                    HardwareModeBarView(
-                        mode: viewModel.config.mode,
-                        precision: viewModel.precision,
-                        onSelectMode: { viewModel.setMode($0) },
-                        onTogglePrecision: { viewModel.togglePrecision() }
-                    )
-
-                    // 4. Reference Strings Section
-                    HardwareStringGridView(
-                        targets: viewModel.targets,
-                        selectedIndex: highlightedStringIndex,
-                        mode: viewModel.config.mode,
-                        guidedProgress: viewModel.guidedProgress,
-                        activeToneIndex: viewModel.activeToneStringIndex,
-                        onToggleLock: { viewModel.toggleStringLock(index: $0) },
-                        onUnlock: { viewModel.unlockString() },
-                        onPlayTone: { viewModel.playReferenceTone(index: $0) },
-                        onResetGuided: { viewModel.resetGuidedSession() }
-                    )
-                }
-                .padding(.vertical, 6)
+        VStack(spacing: 0) {
+            topBar
+            TunerScreenContent(showsProblem: TunerPresentation.microphoneProblem(status: viewModel.engineStatus) != nil,
+                               stringCount: viewModel.targets.count) {
+                hero
+            } strings: {
+                strings
             }
-            .navigationTitle("Tuner")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        isShowingSettings = true
-                    } label: {
-                        Image(systemName: "slider.horizontal.3")
-                            .font(.subheadline)
+            .backgroundPreferenceValue(HeadstockArtworkBounds.self) { anchor in
+                GeometryReader { geometry in
+                    if let anchor {
+                        let artwork = geometry[anchor]
+                        let scale = TunerPresentation.headstockScale(width: artwork.width, height: artwork.height)
+                        let nutOffset = 212 * scale
+                        let length = TunerPresentation.neckLength(nutY: artwork.minY + nutOffset,
+                                                                 modeSwitchTop: geometry.size.height)
+                        let drawingHeight = nutOffset + length
+                        HeadstockDrawing(count: viewModel.targets.count,
+                            selectedIndex: viewModel.config.mode == .chromatic ? nil : highlightedStringIndex,
+                            isConfirmed: HeadstockPresentation.confirmed(reading: viewModel.currentReading, target: activeTarget))
+                            .frame(width: 150 * scale, height: drawingHeight)
+                            .mask(LinearGradient(stops: [
+                                .init(color: .black, location: 0),
+                                .init(color: .black, location: drawingHeight > 0 ? nutOffset / drawingHeight : 0),
+                                .init(color: .clear, location: 1)
+                            ], startPoint: .top, endPoint: .bottom))
+                            .position(x: artwork.midX, y: artwork.minY + drawingHeight / 2)
                     }
                 }
+                .clipped()
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
             }
-            .sheet(isPresented: $isShowingSettings) {
-                SettingsView(viewModel: viewModel)
+            modePicker
+        }
+        .background(TunerTheme.background.ignoresSafeArea())
+        .foregroundStyle(TunerTheme.label)
+        .tint(TunerTheme.label)
+        .preferredColorScheme(.dark)
+        .sheet(isPresented: $isShowingSettings) {
+            SettingsView(viewModel: viewModel)
+        }
+        .sheet(isPresented: $isShowingTuning) {
+            TuningSheetView(viewModel: viewModel)
+        }
+        .task { await viewModel.start() }
+        .onChange(of: scenePhase) { _, newPhase in
+            switch newPhase {
+            case .active:
+                Task { await viewModel.start() }
+            case .inactive:
+                if viewModel.engineStatus != .requesting { viewModel.stop() }
+            case .background:
+                viewModel.stop()
+            @unknown default:
+                break
             }
-            .task {
-                await viewModel.start()
-            }
-            .onChange(of: scenePhase) { _, newPhase in
-                switch newPhase {
-                case .active:
-                    Task {
-                        await viewModel.start()
-                    }
-                case .inactive:
-                    if viewModel.engineStatus != .requesting {
-                        viewModel.stop()
-                    }
-                case .background:
-                    viewModel.stop()
-                @unknown default:
-                    break
-                }
-            }
-            // Haptic trigger when crossing into tune. Only a Reading that names a
-            // String can be "into tune"; in chromatic mode the trigger stays nil and
-            // the player is never told they have arrived somewhere.
-            .sensoryFeedback(.impact(weight: .medium), trigger: viewModel.currentReading?.inTune) { oldVal, newVal in
-                newVal == true && oldVal == false
-            }
+        }
+        .sensoryFeedback(.impact(weight: .medium), trigger: viewModel.currentReading?.inTune) { oldValue, newValue in
+            newValue == true && oldValue == false
         }
     }
 
-    // MARK: - Header Controls
-    private var headerControls: some View {
-        HStack(spacing: 12) {
-            // Instrument Switch Tabs (Guitar / Ukulele)
-            HStack(spacing: 2) {
-                ForEach(InstrumentCategory.allCases) { inst in
-                    let isSelected = viewModel.config.instrument == inst
-                    Button {
-                        viewModel.setInstrument(inst)
-                    } label: {
-                        Text(inst.label)
-                            .font(.caption.weight(isSelected ? .bold : .medium))
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 7)
-                            .background(isSelected ? TunerTheme.surfaceElevated : Color.clear)
-                            .foregroundStyle(isSelected ? Color.white : Color.secondary)
-                            .clipShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(2)
-            .background(TunerTheme.surface)
-            .clipShape(Capsule())
-
-            Spacer()
-
-            // Tuning Preset Menu
-            Menu {
-                ForEach(Presets.presets(for: viewModel.config.instrument)) { preset in
-                    Button {
-                        viewModel.setTuningPreset(id: preset.id)
-                    } label: {
-                        HStack {
-                            Text(preset.label)
-                            if viewModel.config.tuningId == preset.id {
-                                Image(systemName: "checkmark")
-                            }
-                        }
-                    }
-                }
-
-                Divider()
-
-                Button {
-                    viewModel.setTuningPreset(id: "custom")
-                } label: {
-                    HStack {
-                        Text("Custom tuning")
-                        if viewModel.config.tuningId == "custom" {
-                            Image(systemName: "checkmark")
-                        }
-                    }
-                }
-            } label: {
-                HStack(spacing: 4) {
-                    Text(tuningTitle)
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.caption2)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(TunerTheme.surface)
-                .clipShape(Capsule())
-            }
-        }
-        .padding(.horizontal, 20)
-    }
-
-    private var tuningTitle: String {
-        if viewModel.config.tuningId == "custom" { return "Custom" }
-        let presets = Presets.presets(for: viewModel.config.instrument)
-        return presets.first(where: { $0.id == viewModel.config.tuningId })?.label.components(separatedBy: " · ").first ?? "Tuning"
-    }
-
-    // MARK: - Hardware Display Card
-    private var hardwareDisplaySection: some View {
-        VStack(spacing: 12) {
-            // Status Sub-header
-            HStack {
-                // Live status dot + title
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(viewModel.engineStatus == .listening ? TunerTheme.inTune : TunerTheme.neutral)
-                        .frame(width: 8, height: 8)
-                        .shadow(color: viewModel.engineStatus == .listening ? TunerTheme.inTune.opacity(0.8) : Color.clear, radius: 4)
-
-                    Text(viewModel.engineStatus.displayTitle)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(viewModel.engineStatus == .listening ? .primary : .secondary)
-                }
-
-                Spacer()
-
-                // Mode status pill
-                Text(modeStatusLabel)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
-
-            // Hardware 21-tick Gauge and the readout fade together, off one timeline, so
-            // the two halves of the display never disagree about how far through the
-            // hold they are. A Held reading is a memory of a Fresh one, and how faded it
-            // is belongs to the display's own lifetime: the fade is a function of the
-            // Reading's last-fresh time and the timeline's date, so nothing has to wake
-            // up to recompute it.
-            TimelineView(holdFadeSchedule) { _ in
-                // CACurrentMediaTime, not the timeline's `Date`, because that is the clock
-                // a Reading's `lastFreshAt` is stamped on. Comparing the two would make
-                // the fade a function of how far apart the clocks happen to read.
-                let holdFade = TunerPresentation.holdOpacity(
-                    for: viewModel.currentReading,
-                    now: CACurrentMediaTime()
-                )
-
-                VStack(spacing: 12) {
-                    HardwareGaugeView(
-                        cents: viewModel.currentReading?.displayCents ?? 0,
-                        visible: viewModel.currentReading != nil,
-                        inTune: showsInTuneVerdict,
-                        needleOpacity: viewModel.needleOpacity(holdFade: holdFade)
-                    )
-                    .padding(.horizontal, 12)
-
-                    HardwareReadoutView(
-                        reading: viewModel.currentReading,
-                        lastTone: viewModel.lastTone,
-                        feedback: viewModel.feedbackState,
-                        precision: viewModel.precision,
-                        selectedTarget: activeTarget,
-                        mode: viewModel.config.mode,
-                        holdOpacity: holdFade,
-                        readoutCents: viewModel.readoutCents
-                    )
-                    .padding(.bottom, viewModel.engineStatus.guidanceError == nil ? 14 : 2)
-                }
-            }
-
-            // Error Message (if permission denied or audio interrupted)
-            if let errorMsg = viewModel.engineStatus.guidanceError {
-                if viewModel.engineStatus == .denied {
-                    Button {
-                        if let url = URL(string: UIApplication.openSettingsURLString) {
-                            UIApplication.shared.open(url)
-                        }
-                    } label: {
-                        Text(errorMsg)
-                            .font(.caption)
-                            .foregroundStyle(TunerTheme.sharp)
-                            .multilineTextAlignment(.center)
-                            .underline()
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 10)
-                } else {
-                    Text(errorMsg)
-                        .font(.caption)
-                        .foregroundStyle(TunerTheme.sharp)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 10)
-                }
-            }
-        }
-        .background(
-            RoundedRectangle(cornerRadius: 20)
-                .fill(TunerTheme.surface)
+    private var strings: some View {
+        HeadstockSelectorView(
+            targets: viewModel.targets,
+            selectedIndex: highlightedStringIndex,
+            mode: viewModel.config.mode,
+            guidedProgress: viewModel.guidedProgress,
+            activeToneIndex: viewModel.activeToneStringIndex,
+            isConfirmed: HeadstockPresentation.confirmed(reading: viewModel.currentReading, target: activeTarget),
+            onToggleLock: { viewModel.toggleStringLock(index: $0) },
+            onUnlock: { viewModel.unlockString() },
+            onPlayTone: { viewModel.playReferenceTone(index: $0) },
+            onResetGuided: { viewModel.resetGuidedSession() }
         )
+    }
+
+    private var topBar: some View {
+        HStack(spacing: 0) {
+            Button { isShowingTuning = true } label: {
+                HStack(spacing: 6) {
+                    Text(TunerPresentation.tuningTitle(instrument: viewModel.config.instrument,
+                                                      tuningId: viewModel.config.tuningId))
+                        .font(.body.weight(.semibold))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Image(systemName: "chevron.down")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 14, height: 14)
+                        .foregroundStyle(TunerTheme.secondaryLabel)
+                }
+                .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(TunerPresentation.tuningTitle(instrument: viewModel.config.instrument,
+                                                             tuningId: viewModel.config.tuningId))
+            .accessibilityHint("Opens instrument and tuning choices")
+            Spacer(minLength: 8)
+            Button { isShowingSettings = true } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 24, height: 24)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Settings")
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var modePicker: some View {
+        Picker("Mode", selection: Binding(
+            get: { TunerPresentation.selectedMode(viewModel.config.mode) },
+            set: { viewModel.setMode($0) }
+        )) {
+            Text("Auto").tag(TunerMode.auto)
+            Text("Guided").tag(TunerMode.guided)
+            Text("Chromatic").tag(TunerMode.chromatic)
+        }
+        .pickerStyle(.segmented)
+        .frame(minHeight: 44)
+        .padding(.top, 4)
         .padding(.horizontal, 16)
     }
 
-    private var modeStatusLabel: String {
-        if viewModel.config.mode == .guided {
-            let num = viewModel.targets[min(viewModel.guidedTargetIndex, viewModel.targets.count - 1)].number
-            return "Guided · String \(num)"
-        } else if viewModel.config.mode == .manual {
-            let num = viewModel.targets[min(viewModel.config.selectedString, viewModel.targets.count - 1)].number
-            return "Locked · String \(num)"
-        } else if viewModel.config.mode == .chromatic {
-            return "Chromatic"
+    @ViewBuilder
+    private var hero: some View {
+        if let problem = TunerPresentation.microphoneProblem(status: viewModel.engineStatus) {
+            TunerMicrophoneProblemView(problem: problem)
         } else {
-            return "Auto detect"
+            TimelineView(holdFadeSchedule) { _ in
+                TunerDialView(dial: TunerPresentation.dial(
+                    reading: viewModel.currentReading,
+                    lastTone: viewModel.lastTone,
+                    feedback: viewModel.feedbackState,
+                    precision: viewModel.precision,
+                    selectedTarget: activeTarget,
+                    mode: viewModel.config.mode,
+                    holdFade: TunerPresentation.holdOpacity(for: viewModel.currentReading, now: CACurrentMediaTime()),
+                    readoutCents: viewModel.readoutCents
+                ), targets: viewModel.targets, mode: viewModel.config.mode)
+            }
+            .padding(.horizontal, 16)
         }
+    }
+}
+
+struct TunerMicrophoneProblemView: View {
+    let problem: TunerPresentation.MicrophoneProblem
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: problem.icon)
+                .font(.system(size: 32, weight: .light))
+                .foregroundStyle(TunerTheme.secondaryLabel)
+                .accessibilityHidden(true)
+            Text(problem.title).font(.headline)
+            Text(problem.explanation)
+                .font(.subheadline)
+                .foregroundStyle(TunerTheme.secondaryLabel)
+            if problem.opensSettings {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+                .font(.body.weight(.semibold))
+                .padding(.horizontal, 28)
+                .frame(minHeight: 50)
+                .background(TunerTheme.label, in: Capsule())
+                .foregroundStyle(TunerTheme.background)
+                .padding(.top, 8)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 16)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

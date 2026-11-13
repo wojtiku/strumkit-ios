@@ -1,20 +1,34 @@
 import SwiftUI
 
-/// Visual styling and color palette for StrumKit.
+/// Dark-only semantic palette shared by the tuner and its controls.
 enum TunerTheme {
-    // Dark stage-ready canvas colors
-    static let background = Color(red: 0.05, green: 0.07, blue: 0.09)
-    static let surface = Color(red: 0.10, green: 0.13, blue: 0.17)
-    static let surfaceElevated = Color(red: 0.14, green: 0.18, blue: 0.24)
+    static let background = color(hex: 0x000000)
+    static let surface = color(hex: 0x1C1C1E)
+    static let surfaceElevated = color(hex: 0x2C2C2E)
+    static let label = Color.white
+    static let secondaryLabel = color(hex: 0xA1A1A8)
+    static let tertiaryLabel = color(hex: 0x5A5A5F)
+    static let tick = color(hex: 0x48484A)
+    static let separator = color(hex: 0x38383A)
+    static let inTune = color(hex: 0x30D158)
+    static let inTuneDim = color(hex: 0x1E6B33)
+    static let offPitch = color(hex: 0xFF9F0A)
 
-    // Tuning status accents
-    static let inTune = Color(red: 0.18, green: 0.88, blue: 0.54) // Emerald Mint
-    static let flat = Color(red: 0.24, green: 0.68, blue: 0.98)   // Azure Cyan
-    static let sharp = Color(red: 1.00, green: 0.52, blue: 0.20)  // Vivid Amber
-    static let neutral = Color(red: 0.50, green: 0.55, blue: 0.63)
+    static func color(_ role: TunerPresentation.DialColor) -> Color {
+        switch role {
+        case .label: label
+        case .secondary: secondaryLabel
+        case .tertiary: tertiaryLabel
+        case .inTune: inTune
+        case .inTuneDim: inTuneDim
+        case .offPitch: offPitch
+        case .tick: tick
+        }
+    }
 
-    // Gauge track colors
-    static let gaugeTrack = Color(red: 0.18, green: 0.22, blue: 0.29)
-    /// The only tick colour the gauge draws — every tick on it is a minor one.
-    static let gaugeTickMinor = Color(red: 0.35, green: 0.40, blue: 0.48)
+    private static func color(hex: UInt32) -> Color {
+        Color(red: Double((hex >> 16) & 255) / 255,
+              green: Double((hex >> 8) & 255) / 255,
+              blue: Double(hex & 255) / 255)
+    }
 }

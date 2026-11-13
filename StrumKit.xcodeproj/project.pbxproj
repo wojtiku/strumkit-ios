@@ -12,6 +12,7 @@
 		0ABE7971D67B6B6E051781D5 /* TuningTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A41901C0DBFCC7468EA0D492 /* TuningTests.swift */; };
 		0ED2E7838B1ED40D418AD91A /* AVAudioEngineMicrophone.swift in Sources */ = {isa = PBXBuildFile; fileRef = E94D00B1F4CAA75AFCBBC56E /* AVAudioEngineMicrophone.swift */; };
 		118EF8C9B0A5F6CA54ACA260 /* TunerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D30D0712F0E7C27DD7E9B779 /* TunerView.swift */; };
+		11EB84598B675391AAAEDEBA /* HeadstockPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D70A17F39DC59DED562EFE1 /* HeadstockPresentation.swift */; };
 		121C02413A7863626F04FC9D /* TrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09567FB37CE8D5799FE61DDF /* TrackerTests.swift */; };
 		133365755EC0BBF979DFECA0 /* ParityModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 149782F79093A419A8FD0636 /* ParityModels.swift */; };
 		13B990688F21BB1187D4D240 /* NativeIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB60551322A20B7C086B53F1 /* NativeIntegrationTests.swift */; };
@@ -19,6 +20,7 @@
 		186004F88204EC9C3D9F37AF /* RecordedAudioTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A85FCA30A6417445D89A5867 /* RecordedAudioTests.swift */; };
 		1938DACA0EF358A53BC681C0 /* tuning_g.wav in Resources */ = {isa = PBXBuildFile; fileRef = 3FE142AD7F6B3833FDC5EA54 /* tuning_g.wav */; };
 		1D857E58BF3DD575D82D2C51 /* MusicalNote.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3AB65FFBB8884C99F1D5416 /* MusicalNote.swift */; };
+		1E1793CB470634AE8C6FCC92 /* HeadstockDrawing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C36776CEBA5EFE348C44331 /* HeadstockDrawing.swift */; };
 		1F4E99175253BE8DEBE5E050 /* AudioSessionConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 675241F7C4F3CEFEA9F6DF5F /* AudioSessionConfiguration.swift */; };
 		200146B3B65B5595630D5476 /* PartialLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0A0774B6FDFC3FB366DF1A9 /* PartialLock.swift */; };
 		2021A4D008701486DB16BB4E /* PreviousSignalFeedbackState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D3DE9FA1844AB520BD4AE4F /* PreviousSignalFeedbackState.swift */; };
@@ -44,10 +46,8 @@
 		4B83FC613F1B5F0B671AF77D /* ReplayMetricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E53CEB0A21776415C63A53D /* ReplayMetricsTests.swift */; };
 		4D205E34974DA37C528FC768 /* MicrophoneSeamTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F3B8BDC856E708B7EBEC585 /* MicrophoneSeamTests.swift */; };
 		4EE77286015A4D3CC63D8649 /* all-4-with-noise.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 5FF6D36DA6C69606D2B24DF7 /* all-4-with-noise.m4a */; };
-		54136CB3C243906D22369FC6 /* HardwareGaugeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30803C8F93D9DF0F4359072F /* HardwareGaugeView.swift */; };
 		561FAAA4A0EDA3DE91286A8B /* guitar-chord.wav in Resources */ = {isa = PBXBuildFile; fileRef = F58ECD875441BEB0C580378D /* guitar-chord.wav */; };
 		5D015032199FAFF67095F452 /* Evidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81597C1F7A5BC782593DB0D8 /* Evidence.swift */; };
-		5D7D0AC8C94DC90F8097A52A /* HardwareStringGridView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D80189C0816F705DB9D0A18C /* HardwareStringGridView.swift */; };
 		5ED29FB7524AF56C97EE20E7 /* AudioCaptureError.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD2C3DCD6AD881775DBC460B /* AudioCaptureError.swift */; };
 		62BA2C70110D158C7D4BBF0A /* PitchMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19E3E3B056FE275348F97316 /* PitchMath.swift */; };
 		68BE4D73AFCD9CD2386BAB2D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B6568857B430833DE9CE4A1C /* Assets.xcassets */; };
@@ -63,11 +63,12 @@
 		786DB856C45378286F658E4B /* TuningPreset.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14F051D341768FCEBA790C6 /* TuningPreset.swift */; };
 		7ACB22B44B1D39623FB1C0BE /* AcousticStringSynthesizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB2DEB8ED3B411ECEDD7F61E /* AcousticStringSynthesizer.swift */; };
 		7EEF7133BC7050B8B738AADD /* ToneMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A79BC5EBE1FCD7F637CCA758 /* ToneMemory.swift */; };
+		7FF3ED89D8DF12197F5077F3 /* HeadstockSelectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B48D3033CA8D48EA0C316671 /* HeadstockSelectorView.swift */; };
+		81EADF5887DA0F3CA03CC787 /* TunerPresentation+Chrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2DB3B01D86CB5CFB8940D60 /* TunerPresentation+Chrome.swift */; };
 		8727443EE3A8FBB189CEC057 /* CoverageMatrixTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B14F288E8C230CDC6CEA564A /* CoverageMatrixTests.swift */; };
 		880A60449151EDA98AEFFC39 /* MicrophoneSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20DC4168E2F6B6BD287F2D82 /* MicrophoneSource.swift */; };
 		882CBFAF3AF8A0418C3DABB5 /* TunerMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93C012A2646C507A1DE94F98 /* TunerMode.swift */; };
 		8E9C1253D6B3AEAFADB964E9 /* PrecisePipelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7B40777B6CBC3141CC952EA /* PrecisePipelineTests.swift */; };
-		8F7FCE911C89E57E51D8EC7B /* HardwareModeBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2811F039BAFB17CE6A8214A /* HardwareModeBarView.swift */; };
 		91F21502BE17BB30BFD2D476 /* PreferencesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2829779E0C8247F29DFFBE1 /* PreferencesTests.swift */; };
 		938B51460B0696F699DF7AAB /* TunerPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32196A1344E1B81BC9B48A9F /* TunerPresentationTests.swift */; };
 		96A0B5B1806AE61BD03C28FB /* quiet_e.wav in Resources */ = {isa = PBXBuildFile; fileRef = EF0B2144304F8A498E4ED8F7 /* quiet_e.wav */; };
@@ -82,24 +83,28 @@
 		A4B82879AB494AA84269551E /* ParityComparator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9F5F6E110E055996DFF083E /* ParityComparator.swift */; };
 		A5CEB895E77F6BCDA5619268 /* TunerReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22ECD30CCA88CE429D36A50D /* TunerReading.swift */; };
 		A6A496224344A90B43FD9C21 /* CrossEngineComparisonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03AA0476868F5CC3C91C6980 /* CrossEngineComparisonTests.swift */; };
+		A9A773730C7754192D60A9BF /* TunerDialView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB6A23FEAB4D317A4F6E1FAA /* TunerDialView.swift */; };
 		AB3DEB97A4C35369D3F6626D /* FaithfulPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0990B8A9EB108781A8478480 /* FaithfulPresentation.swift */; };
 		AC582A98A7DD7CECDAF2393B /* quiet_c.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 51F0086D6CE8B695E3E2542E /* quiet_c.m4a */; };
 		B1E2B85A41713B7B7E5ACF82 /* RealStrumMeasurementTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A30B89BB74B2B1543E4704A /* RealStrumMeasurementTests.swift */; };
 		B2213359F679CF0FAD20508E /* MicrophoneEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16828F8B0749A0D6854A672 /* MicrophoneEvent.swift */; };
+		B2C15794FCD44C1404926A4D /* TunerScreenLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FB1EE31934F745F53A3FA78 /* TunerScreenLayout.swift */; };
 		B32EBE1A321A004AD6C3A3D7 /* PitchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF9B7515D46B65D7111B714A /* PitchTests.swift */; };
 		B46BBD10C9379852A46FA5FB /* InstrumentCategory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3FAD8050168DAB9E3829C5D /* InstrumentCategory.swift */; };
 		B90C37D77DC7CAC825875070 /* PitchResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58EE6344E3C13AF837A871E1 /* PitchResult.swift */; };
 		B95F6B91BDAC736BD6CC9638 /* tuning_g.m4a in Resources */ = {isa = PBXBuildFile; fileRef = FC557E9D176CC63E59288F71 /* tuning_g.m4a */; };
 		B9C228AF93B77C3166D89791 /* CoverageMatrix.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03982C2B088147A13999A31C /* CoverageMatrix.swift */; };
 		BAD6B3EFE23F31066ADD6B62 /* FaithfulStatelessDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB38CBC69C77947DC8B2F1CA /* FaithfulStatelessDetector.swift */; };
+		BAE9B25974D9383AF8AAD681 /* HeadstockPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22E382D56774E7AB39C00C6B /* HeadstockPresentationTests.swift */; };
 		BCED770830FD3AD5C13C2D2D /* Resampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EBBE00C3EC54063FF0B4ED4 /* Resampler.swift */; };
-		BE8CE8B64DB5C9181497FE66 /* HardwareReadoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECB0E16A71867909A8ACEFAF /* HardwareReadoutView.swift */; };
+		C03A322344E231A364901DE1 /* TuningSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F235F908C3706F2B23686323 /* TuningSheetView.swift */; };
 		C3C8A45C477BD1C765114521 /* AnalysisSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30EB1B11BD02A61C26F5E63C /* AnalysisSessionTests.swift */; };
 		C4228920D52DB278AF566982 /* SpectralPitchScorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FB08B7D5E30FE08C758BB0C /* SpectralPitchScorer.swift */; };
 		C7F28B11FF86D33534E292F6 /* PitchDetectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A80EE17CBE59AD7D1D3737DD /* PitchDetectionTests.swift */; };
 		CA34355A2020A10E3B541B50 /* StringTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1DFC9E00A0CC0FD9A8DD7B /* StringTarget.swift */; };
 		CD0B200728E0FA7BD9E0739E /* TunerViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A75D3DB28564464BBE0F76E6 /* TunerViewModel.swift */; };
 		CE223EA1A582F84FB597A2BE /* ListeningLifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2361B950B3CAF7DDBD6B41AD /* ListeningLifecycle.swift */; };
+		CE3093CE94249841F2D08B91 /* AudioDiagnosticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE467F2B0252CBBF9038D796 /* AudioDiagnosticsView.swift */; };
 		CF830A199E245867C744E05C /* ReadingEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C444424CA4441F1E87F0B87 /* ReadingEngine.swift */; };
 		D0E63FF7F1C644FDE5A244ED /* ReadingEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D6A9AC09A08B7713544B3EC /* ReadingEngineTests.swift */; };
 		D113A9C4E137C93FBD4BDA0C /* StrumKitApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CD8553C0788E345EE166E2F /* StrumKitApp.swift */; };
@@ -118,6 +123,7 @@
 		DD8FEA0DACAF8F73CA0C37CC /* TunerAnalysisSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 031E6C3A15D93581DB6C366C /* TunerAnalysisSession.swift */; };
 		E07B8CA689377914D2C373AD /* Presets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F51B32045794153285F340C /* Presets.swift */; };
 		E1E46160E4E690098B918895 /* NumericKernelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C205E83A373B7D346341124 /* NumericKernelsTests.swift */; };
+		E4324D0BA75268C22CCEB2F8 /* TunerChromePresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D0E3DCDBAD44A25CBC4476E /* TunerChromePresentationTests.swift */; };
 		E4C065D9688E42721562358A /* FaithfulCaptureFraming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 729BEC9CAEB446626F476F43 /* FaithfulCaptureFraming.swift */; };
 		E5E6B7F3D153305CADD34D6E /* TuningResponsivenessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5BE595AE27A93A26A52057C /* TuningResponsivenessTests.swift */; };
 		ECF4D8EEAFF0033CA3FAF1D5 /* MusicalNoteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AECC7DF1BA2D4B95A1958BB7 /* MusicalNoteTests.swift */; };
@@ -152,6 +158,7 @@
 		09567FB37CE8D5799FE61DDF /* TrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerTests.swift; sourceTree = "<group>"; };
 		0990B8A9EB108781A8478480 /* FaithfulPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaithfulPresentation.swift; sourceTree = "<group>"; };
 		0B817DD4C230798EEAF1216E /* CaptureFramingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureFramingTests.swift; sourceTree = "<group>"; };
+		0D70A17F39DC59DED562EFE1 /* HeadstockPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeadstockPresentation.swift; sourceTree = "<group>"; };
 		11179B76D20690D80FFB8F8C /* AnalysisFrame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisFrame.swift; sourceTree = "<group>"; };
 		149782F79093A419A8FD0636 /* ParityModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParityModels.swift; sourceTree = "<group>"; };
 		14C512737D4E5F4ABA9E70E3 /* TargetTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TargetTrackerTests.swift; sourceTree = "<group>"; };
@@ -163,13 +170,13 @@
 		1F98FE3E635BC0A75AD534C0 /* TunerConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerConfig.swift; sourceTree = "<group>"; };
 		1FD4A6700F8E8787EE545208 /* StreamingDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamingDetectorTests.swift; sourceTree = "<group>"; };
 		20DC4168E2F6B6BD287F2D82 /* MicrophoneSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrophoneSource.swift; sourceTree = "<group>"; };
+		22E382D56774E7AB39C00C6B /* HeadstockPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeadstockPresentationTests.swift; sourceTree = "<group>"; };
 		22ECD30CCA88CE429D36A50D /* TunerReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerReading.swift; sourceTree = "<group>"; };
 		2361B950B3CAF7DDBD6B41AD /* ListeningLifecycle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListeningLifecycle.swift; sourceTree = "<group>"; };
 		2551E2EB45BCA59A50839515 /* TunerPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerPresentation.swift; sourceTree = "<group>"; };
 		29536BF2D48530651C9D7629 /* StrumKitTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = StrumKitTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2E2EC88610804667F563783C /* RealStrumStabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealStrumStabilityTests.swift; sourceTree = "<group>"; };
 		2F51B32045794153285F340C /* Presets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Presets.swift; sourceTree = "<group>"; };
-		30803C8F93D9DF0F4359072F /* HardwareGaugeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareGaugeView.swift; sourceTree = "<group>"; };
 		30EB1B11BD02A61C26F5E63C /* AnalysisSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisSessionTests.swift; sourceTree = "<group>"; };
 		319E6DCC11A096C846113913 /* ParityReplayEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParityReplayEngine.swift; sourceTree = "<group>"; };
 		32196A1344E1B81BC9B48A9F /* TunerPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerPresentationTests.swift; sourceTree = "<group>"; };
@@ -183,7 +190,9 @@
 		46A06CA8C9C2F5E5C54C0D9B /* TrackerMotionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerMotionTests.swift; sourceTree = "<group>"; };
 		48A2893FA92738A43C73FB9F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		4A7A42B20BA1E1C4019302C6 /* TunerTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerTheme.swift; sourceTree = "<group>"; };
+		4C36776CEBA5EFE348C44331 /* HeadstockDrawing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeadstockDrawing.swift; sourceTree = "<group>"; };
 		4D6A9AC09A08B7713544B3EC /* ReadingEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingEngineTests.swift; sourceTree = "<group>"; };
+		4FB1EE31934F745F53A3FA78 /* TunerScreenLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerScreenLayout.swift; sourceTree = "<group>"; };
 		51F0086D6CE8B695E3E2542E /* quiet_c.m4a */ = {isa = PBXFileReference; path = quiet_c.m4a; sourceTree = "<group>"; };
 		55CDAB3755E8DD7B21A8C31B /* ReadingAim.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingAim.swift; sourceTree = "<group>"; };
 		58EE6344E3C13AF837A871E1 /* PitchResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PitchResult.swift; sourceTree = "<group>"; };
@@ -208,6 +217,7 @@
 		88E4A4C2E29F78B86DBF8741 /* PitchDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PitchDetector.swift; sourceTree = "<group>"; };
 		8A1DFC9E00A0CC0FD9A8DD7B /* StringTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StringTarget.swift; sourceTree = "<group>"; };
 		8C444424CA4441F1E87F0B87 /* ReadingEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingEngine.swift; sourceTree = "<group>"; };
+		8D0E3DCDBAD44A25CBC4476E /* TunerChromePresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerChromePresentationTests.swift; sourceTree = "<group>"; };
 		911E632731D51D44658C7EEA /* SustainContinuityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SustainContinuityTests.swift; sourceTree = "<group>"; };
 		9169DFF8A7DB665A364BD9BE /* quiet_a.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = quiet_a.wav; sourceTree = "<group>"; };
 		9351508AF071B5727E46B279 /* ParityCorpus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParityCorpus.swift; sourceTree = "<group>"; };
@@ -219,7 +229,6 @@
 		9BFFF714F85BDB16DF0463DE /* DevicePerformanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevicePerformanceTests.swift; sourceTree = "<group>"; };
 		9C205E83A373B7D346341124 /* NumericKernelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NumericKernelsTests.swift; sourceTree = "<group>"; };
 		9FB8241BBB5EE0E6B22CD90A /* TunerPreferencesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerPreferencesStore.swift; sourceTree = "<group>"; };
-		A2811F039BAFB17CE6A8214A /* HardwareModeBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareModeBarView.swift; sourceTree = "<group>"; };
 		A3FAD8050168DAB9E3829C5D /* InstrumentCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstrumentCategory.swift; sourceTree = "<group>"; };
 		A41901C0DBFCC7468EA0D492 /* TuningTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TuningTests.swift; sourceTree = "<group>"; };
 		A75D3DB28564464BBE0F76E6 /* TunerViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerViewModel.swift; sourceTree = "<group>"; };
@@ -233,6 +242,7 @@
 		B1959037204C9463F640CCB9 /* ReadingTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingTracker.swift; sourceTree = "<group>"; };
 		B28195D6B35004A7A55202D3 /* quiet_a.m4a */ = {isa = PBXFileReference; path = quiet_a.m4a; sourceTree = "<group>"; };
 		B47FE4D3F8C6E7FC37D599D6 /* NativeExtensionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeExtensionsTests.swift; sourceTree = "<group>"; };
+		B48D3033CA8D48EA0C316671 /* HeadstockSelectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeadstockSelectorView.swift; sourceTree = "<group>"; };
 		B4B334298257376439B07A80 /* PublicationAdapterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PublicationAdapterTests.swift; sourceTree = "<group>"; };
 		B5BE595AE27A93A26A52057C /* TuningResponsivenessTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TuningResponsivenessTests.swift; sourceTree = "<group>"; };
 		B6568857B430833DE9CE4A1C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -251,21 +261,23 @@
 		D30D0712F0E7C27DD7E9B779 /* TunerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerView.swift; sourceTree = "<group>"; };
 		D49E9747201B8A6B666B0994 /* ListeningLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListeningLifecycleTests.swift; sourceTree = "<group>"; };
 		D77C3645BFC63C3ECF59A849 /* PreviousEngineSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviousEngineSession.swift; sourceTree = "<group>"; };
-		D80189C0816F705DB9D0A18C /* HardwareStringGridView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareStringGridView.swift; sourceTree = "<group>"; };
 		D8C637F1DA5A57DA1B1A2936 /* AudioRingBuffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioRingBuffer.swift; sourceTree = "<group>"; };
 		DB2DEB8ED3B411ECEDD7F61E /* AcousticStringSynthesizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcousticStringSynthesizer.swift; sourceTree = "<group>"; };
+		DB6A23FEAB4D317A4F6E1FAA /* TunerDialView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerDialView.swift; sourceTree = "<group>"; };
 		DD52516C7FB4D08DF74D477C /* PitchTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PitchTracker.swift; sourceTree = "<group>"; };
+		DE467F2B0252CBBF9038D796 /* AudioDiagnosticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioDiagnosticsView.swift; sourceTree = "<group>"; };
 		DE474C9CF514902C4DA8F970 /* quiet_g.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = quiet_g.wav; sourceTree = "<group>"; };
 		E16828F8B0749A0D6854A672 /* MicrophoneEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrophoneEvent.swift; sourceTree = "<group>"; };
 		E3AB65FFBB8884C99F1D5416 /* MusicalNote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicalNote.swift; sourceTree = "<group>"; };
 		E7B40777B6CBC3141CC952EA /* PrecisePipelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrecisePipelineTests.swift; sourceTree = "<group>"; };
 		E94D00B1F4CAA75AFCBBC56E /* AVAudioEngineMicrophone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AVAudioEngineMicrophone.swift; sourceTree = "<group>"; };
 		EB60551322A20B7C086B53F1 /* NativeIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeIntegrationTests.swift; sourceTree = "<group>"; };
-		ECB0E16A71867909A8ACEFAF /* HardwareReadoutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareReadoutView.swift; sourceTree = "<group>"; };
 		EF0B2144304F8A498E4ED8F7 /* quiet_e.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = quiet_e.wav; sourceTree = "<group>"; };
 		F078D0229E4B02DDE0D75C72 /* AnalysisSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisSnapshot.swift; sourceTree = "<group>"; };
 		F0A0774B6FDFC3FB366DF1A9 /* PartialLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PartialLock.swift; sourceTree = "<group>"; };
+		F235F908C3706F2B23686323 /* TuningSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TuningSheetView.swift; sourceTree = "<group>"; };
 		F23D0FA3335EBD3143A73417 /* all-4-with-noise.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "all-4-with-noise.wav"; sourceTree = "<group>"; };
+		F2DB3B01D86CB5CFB8940D60 /* TunerPresentation+Chrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TunerPresentation+Chrome.swift"; sourceTree = "<group>"; };
 		F389ED061490B4139DA76A5F /* TunerConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunerConstants.swift; sourceTree = "<group>"; };
 		F58ECD875441BEB0C580378D /* guitar-chord.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "guitar-chord.wav"; sourceTree = "<group>"; };
 		F7962DE8A22F1088B105500E /* quiet_e.m4a */ = {isa = PBXFileReference; path = quiet_e.m4a; sourceTree = "<group>"; };
@@ -363,6 +375,7 @@
 				03982C2B088147A13999A31C /* CoverageMatrix.swift */,
 				B14F288E8C230CDC6CEA564A /* CoverageMatrixTests.swift */,
 				03AA0476868F5CC3C91C6980 /* CrossEngineComparisonTests.swift */,
+				22E382D56774E7AB39C00C6B /* HeadstockPresentationTests.swift */,
 				09412E004EDEADDAE09418FC /* InputLevelMeasurementTests.swift */,
 				D49E9747201B8A6B666B0994 /* ListeningLifecycleTests.swift */,
 				7F3B8BDC856E708B7EBEC585 /* MicrophoneSeamTests.swift */,
@@ -379,6 +392,7 @@
 				CADC48A2F52FE2D23DC527F7 /* SpectralPitchScorerTests.swift */,
 				911E632731D51D44658C7EEA /* SustainContinuityTests.swift */,
 				09567FB37CE8D5799FE61DDF /* TrackerTests.swift */,
+				8D0E3DCDBAD44A25CBC4476E /* TunerChromePresentationTests.swift */,
 				32196A1344E1B81BC9B48A9F /* TunerPresentationTests.swift */,
 				B5BE595AE27A93A26A52057C /* TuningResponsivenessTests.swift */,
 				A41901C0DBFCC7468EA0D492 /* TuningTests.swift */,
@@ -425,8 +439,10 @@
 		58647661A72D07024F95B974 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				DE467F2B0252CBBF9038D796 /* AudioDiagnosticsView.swift */,
 				707058D0BD52C195EA3885FE /* SettingsView.swift */,
 				D30D0712F0E7C27DD7E9B779 /* TunerView.swift */,
+				F235F908C3706F2B23686323 /* TuningSheetView.swift */,
 				E357617533D46EE17745B72D /* Components */,
 			);
 			path = Views;
@@ -478,7 +494,9 @@
 			isa = PBXGroup;
 			children = (
 				7A8B59CAD3E0050F00ACD80D /* EngineStatus.swift */,
+				0D70A17F39DC59DED562EFE1 /* HeadstockPresentation.swift */,
 				2551E2EB45BCA59A50839515 /* TunerPresentation.swift */,
+				F2DB3B01D86CB5CFB8940D60 /* TunerPresentation+Chrome.swift */,
 				4A7A42B20BA1E1C4019302C6 /* TunerTheme.swift */,
 				BC7B85181C1CCBDE5F36E852 /* ViewModels */,
 				58647661A72D07024F95B974 /* Views */,
@@ -533,10 +551,10 @@
 		E357617533D46EE17745B72D /* Components */ = {
 			isa = PBXGroup;
 			children = (
-				30803C8F93D9DF0F4359072F /* HardwareGaugeView.swift */,
-				A2811F039BAFB17CE6A8214A /* HardwareModeBarView.swift */,
-				ECB0E16A71867909A8ACEFAF /* HardwareReadoutView.swift */,
-				D80189C0816F705DB9D0A18C /* HardwareStringGridView.swift */,
+				4C36776CEBA5EFE348C44331 /* HeadstockDrawing.swift */,
+				B48D3033CA8D48EA0C316671 /* HeadstockSelectorView.swift */,
+				DB6A23FEAB4D317A4F6E1FAA /* TunerDialView.swift */,
+				4FB1EE31934F745F53A3FA78 /* TunerScreenLayout.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -666,6 +684,7 @@
 				7ACB22B44B1D39623FB1C0BE /* AcousticStringSynthesizer.swift in Sources */,
 				3A0C73441786D7EDD5AEB11C /* AnalysisSnapshot.swift in Sources */,
 				5ED29FB7524AF56C97EE20E7 /* AudioCaptureError.swift in Sources */,
+				CE3093CE94249841F2D08B91 /* AudioDiagnosticsView.swift in Sources */,
 				2CB5F684A1046AB9F461CBB4 /* AudioPermissionStatus.swift in Sources */,
 				399EC42C48EE35780911C058 /* AudioRingBuffer.swift in Sources */,
 				1F4E99175253BE8DEBE5E050 /* AudioSessionConfiguration.swift in Sources */,
@@ -680,10 +699,9 @@
 				BAD6B3EFE23F31066ADD6B62 /* FaithfulStatelessDetector.swift in Sources */,
 				F8F3265DA729413B44BA4E9F /* FaithfulStreamingDetector.swift in Sources */,
 				3E874C91A93D0A53EE544D32 /* FaithfulTargetTracker.swift in Sources */,
-				54136CB3C243906D22369FC6 /* HardwareGaugeView.swift in Sources */,
-				8F7FCE911C89E57E51D8EC7B /* HardwareModeBarView.swift in Sources */,
-				BE8CE8B64DB5C9181497FE66 /* HardwareReadoutView.swift in Sources */,
-				5D7D0AC8C94DC90F8097A52A /* HardwareStringGridView.swift in Sources */,
+				1E1793CB470634AE8C6FCC92 /* HeadstockDrawing.swift in Sources */,
+				11EB84598B675391AAAEDEBA /* HeadstockPresentation.swift in Sources */,
+				7FF3ED89D8DF12197F5077F3 /* HeadstockSelectorView.swift in Sources */,
 				B46BBD10C9379852A46FA5FB /* InstrumentCategory.swift in Sources */,
 				CE223EA1A582F84FB597A2BE /* ListeningLifecycle.swift in Sources */,
 				B2213359F679CF0FAD20508E /* MicrophoneEvent.swift in Sources */,
@@ -705,16 +723,20 @@
 				DAE10F4873A7DE94A7B006AD /* TunerConfig.swift in Sources */,
 				707048EB172B3E76F6C3BD83 /* TunerConstants.swift in Sources */,
 				97A32E0E77FA430CA0D1A509 /* TunerDiagnostics.swift in Sources */,
+				A9A773730C7754192D60A9BF /* TunerDialView.swift in Sources */,
 				882CBFAF3AF8A0418C3DABB5 /* TunerMode.swift in Sources */,
 				D47AEAE97B890E2D17EA7E32 /* TunerPreferences.swift in Sources */,
 				284F0ABB922D99CEE5A266A6 /* TunerPreferencesStore.swift in Sources */,
+				81EADF5887DA0F3CA03CC787 /* TunerPresentation+Chrome.swift in Sources */,
 				EF653ABD4DAE3FC4A17B04CF /* TunerPresentation.swift in Sources */,
 				A5CEB895E77F6BCDA5619268 /* TunerReading.swift in Sources */,
+				B2C15794FCD44C1404926A4D /* TunerScreenLayout.swift in Sources */,
 				FAA0C70D8435035F2E10EAA7 /* TunerTheme.swift in Sources */,
 				118EF8C9B0A5F6CA54ACA260 /* TunerView.swift in Sources */,
 				CD0B200728E0FA7BD9E0739E /* TunerViewModel.swift in Sources */,
 				D89B5496033E82FBCCC2B1B5 /* Tuning.swift in Sources */,
 				786DB856C45378286F658E4B /* TuningPreset.swift in Sources */,
+				C03A322344E231A364901DE1 /* TuningSheetView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -735,6 +757,7 @@
 				328FEE1E8483E4925AE47EFD /* DifferentialHarnessTests.swift in Sources */,
 				A1B7D970CA5D1D7D440E8182 /* FullParityRegressionTests.swift in Sources */,
 				21C3483A766B13C3BC35357D /* HannProjection.swift in Sources */,
+				BAE9B25974D9383AF8AAD681 /* HeadstockPresentationTests.swift in Sources */,
 				2BBB5CEB7D6D6F181319976E /* InputLevelMeasurementTests.swift in Sources */,
 				1791C2192DFB246AD5148B44 /* ListeningLifecycleTests.swift in Sources */,
 				4D205E34974DA37C528FC768 /* MicrophoneSeamTests.swift in Sources */,
@@ -772,6 +795,7 @@
 				2F2FABE0DA44AA49D524589B /* TargetTrackerTests.swift in Sources */,
 				FC28248E37F8B8EF7DB3EC19 /* TrackerMotionTests.swift in Sources */,
 				121C02413A7863626F04FC9D /* TrackerTests.swift in Sources */,
+				E4324D0BA75268C22CCEB2F8 /* TunerChromePresentationTests.swift in Sources */,
 				938B51460B0696F699DF7AAB /* TunerPresentationTests.swift in Sources */,
 				E5E6B7F3D153305CADD34D6E /* TuningResponsivenessTests.swift in Sources */,
 				0ABE7971D67B6B6E051781D5 /* TuningTests.swift in Sources */,
