@@ -7,7 +7,7 @@ import Foundation
 /// confirming a **String** in tune, holding the last **Reading** for a second, crediting
 /// guided progress, and naming the result in the domain's terms.
 ///
-/// There are two ways through. `.precise` is what the app runs: the detector says which
+/// There are two ways through. `.precise` is what the app runs: the note finder says which
 /// note is sounding, the partial lock measures how fast the string is actually vibrating,
 /// and the reading tracker follows that. `.reference` is the web tuner's path, kept
 /// bit-for-bit so the parity suite can go on proving the port; the detector's own
@@ -70,7 +70,7 @@ final class ReadingEngine {
     struct Hop: Sendable, Equatable {
         /// What the display should do about it.
         enum Display: Sendable, Equatable {
-            /// Nothing: the display was updated less than a twelfth of a second ago.
+            /// Nothing: what is showing still stands.
             case unchanged
             /// Show nothing: no **Reading**, and no **Held reading** left to show.
             case cleared
@@ -119,9 +119,11 @@ final class ReadingEngine {
     var guidedTargetIndex: Int { guided.currentTargetIndex }
 
     private let framer: FaithfulCaptureFraming
-    private var detector: FaithfulStreamingDetector
+    /// The reference path's detector. The precise path has none: `finder` does that job.
+    private var detector: FaithfulStreamingDetector?
     private let tracker = FaithfulTracker()
     private let presentation: FaithfulPresentation
+    private let finder = NoteFinder()
     private let lock = PartialLock()
     private let readingTracker = ReadingTracker()
     /// The most recent audio, newest last: what the partial lock measures over, which is
@@ -133,6 +135,11 @@ final class ReadingEngine {
     /// Host time of the hop that last produced a fresh reading.
     private var lastFreshHost: TimeInterval?
 
+    /// How long, in seconds, a **Reading** stays as it was once nothing new is heard, before
+    /// it is a **Held reading**. A fading string comes and goes several times in its last
+    /// second, and a display that changed its mind each time would flicker.
+    static let heldAfter: TimeInterval = 0.4
+
     /// The largest piece handed to the framer at once. Keeps any chunk size inside the
     /// framer's buffer, so a long replay is not mistaken for an overload.
     private static let maxPiece = FaithfulCaptureFraming.windowSize
@@ -142,9 +149,11 @@ final class ReadingEngine {
         self.pipeline = pipeline
         // The needle is drawn at the display's own rate from whatever arrives, so the
         // precise path tells it everything; the reference keeps its 12 Hz.
-        self.presentation = FaithfulPresentation(minimumIntervalMs: pipeline == .precise ? 0.0 : 1000.0 / 12.0)
+        self.presentation = pipeline == .precise
+            ? FaithfulPresentation(minimumIntervalMs: 0, graceMs: Self.heldAfter * 1000)
+            : FaithfulPresentation()
         self.framer = FaithfulCaptureFraming(sampleRate: sampleRate)
-        self.detector = createPitchDetector(profile: configuration.profile)
+        self.detector = pipeline == .reference ? createPitchDetector(profile: configuration.profile) : nil
         self.guided = FaithfulGuidedSequence(targetCount: configuration.targets.count)
         applyToTracker(configuration)
     }
@@ -160,7 +169,7 @@ final class ReadingEngine {
     /// against what the engine was listening for before.
     func configure(_ new: Configuration, preservingGuidedProgress: Bool = false) {
         if new.profile != configuration.profile {
-            detector = createPitchDetector(profile: new.profile)
+            renewDetector(new.profile)
         }
         if !preservingGuidedProgress || new.targets.count != guided.targetCount {
             guided = FaithfulGuidedSequence(targetCount: new.targets.count)
@@ -183,13 +192,19 @@ final class ReadingEngine {
     func discontinuity() {
         discontinuityCount += 1
         framer.reset()
-        detector = createPitchDetector(profile: configuration.profile)
+        renewDetector(configuration.profile)
         history.removeAll(keepingCapacity: true)
-        lock.reset()
+        finder.restart()
         forgetReading()
     }
 
+    private func renewDetector(_ profile: FaithfulEngineProfile) {
+        if pipeline == .reference { detector = createPitchDetector(profile: profile) }
+    }
+
     private func forgetReading() {
+        finder.reset()
+        lock.reset()
         tracker.reset()
         readingTracker.reset()
         presentation.reset()
@@ -221,6 +236,7 @@ final class ReadingEngine {
             readingTracker.auto = configuration.mode != .manual
         }
         readingTracker.selected = configuration.selectedString
+        finder.expected = configuration.mode == .chromatic ? [] : configuration.targets.map(\.frequency)
     }
 
     // MARK: - Audio in, hops out
@@ -236,9 +252,9 @@ final class ReadingEngine {
         if sampleRate != framer.sampleRate {
             // A different rate is a different stream.
             framer.setSampleRate(sampleRate)
-            detector = createPitchDetector(profile: configuration.profile)
+            renewDetector(configuration.profile)
             history.removeAll(keepingCapacity: true)
-            lock.reset()
+            finder.restart()
             forgetReading()
         }
 
@@ -266,31 +282,43 @@ final class ReadingEngine {
         let timeMs = window.timeMs
         let host = window.hostTime ?? (timeMs / 1000.0)
 
-        let candidate = detector.detect(input: window.samples, sampleRate: window.sampleRate, sampleTime: timeMs)
+        let candidate: FaithfulPitchCandidate?
         let tracked: FaithfulReading?
         switch pipeline {
         case .reference:
+            candidate = detector?.detect(input: window.samples, sampleRate: window.sampleRate, sampleTime: timeMs)
             tracked = tracker.push(pitch: candidate, time: timeMs)
         case .precise:
             remember(window)
-            // The detector names the note; the lock measures it.
-            let note = candidate.flatMap { $0.confidence >= 0.75 ? $0.frequency : nil }
+            let range = configuration.profile.minFrequency...configuration.profile.maxFrequency
+            // The finder names the note; the lock measures it.
+            let note = finder.find(history: history[...], sampleRate: window.sampleRate, range: range)
+            candidate = note.map {
+                FaithfulPitchCandidate(frequency: $0.frequency, confidence: min(1, $0.strength), rms: window.rms)
+            }
             let measured = lock.measure(
                 history: history[...],
                 sampleRate: window.sampleRate,
-                coarse: note,
-                range: configuration.profile.minFrequency...configuration.profile.maxFrequency,
+                coarse: note?.frequency,
+                range: range,
                 timeMs: timeMs)
+            readingTracker.hopMs = Double(FaithfulCaptureFraming.hopSize) / window.sampleRate * 1000
             tracked = readingTracker.push(
                 frequency: measured?.frequency,
+                sigma: measured?.sigma ?? 0,
+                level: measured?.level,
+                plain: measured?.plain ?? 0,
+                snr: measured?.snr ?? 0,
                 rms: candidate?.rms ?? window.rms,
                 time: timeMs)
+            if readingTracker.retracted { presentation.reset() }
         }
 
         // Completion is decided here, at tracker cadence, before the display throttle
         // gets to decide whether this hop is shown at all.
         var completedString: Int?
-        if configuration.mode == .guided, guided.observe(reading: tracked) {
+        let finished = pipeline == .reference || readingTracker.completed
+        if configuration.mode == .guided, finished, guided.observe(reading: tracked) {
             completedString = tracked?.index
         }
 
@@ -347,7 +375,7 @@ final class ReadingEngine {
     /// Keeps the newest audio for the partial lock. Windows overlap, so after the first
     /// only each one's last hop is new.
     private func remember(_ window: FaithfulCaptureWindow) {
-        let keep = Int(window.sampleRate * 0.25)
+        let keep = Int(window.sampleRate * 0.4)
         if history.isEmpty {
             history.append(contentsOf: window.samples)
         } else {

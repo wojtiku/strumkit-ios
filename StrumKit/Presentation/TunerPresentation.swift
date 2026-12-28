@@ -90,8 +90,10 @@ enum TunerPresentation: Sendable {
         let confirmed = reading?.inTune == true && reading?.freshness == .fresh
             && reading?.evidence == .measured
         let state: DialColor = reading?.aim.target != nil ? (near ? .inTune : .offPitch) : .label
-        let opacity = min(reading?.freshness == .held ? holdFade : 1,
-                          reading?.evidence == .sustained ? sustainedOpacity : 1)
+        // A held reading fades from where it was. It is always backed by Sustained
+        // evidence too, and dropping it to that opacity at once made the dial blink.
+        let opacity = reading?.freshness == .held ? holdFade
+            : reading?.evidence == .sustained ? sustainedOpacity : 1
         let note = PitchMath.splitNoteName(reading?.note ?? lastTone?.note ?? selectedTarget?.note ?? "–")
         var guidance = "Play one string and let it ring"
         var icon: String?
@@ -126,17 +128,35 @@ enum TunerPresentation: Sendable {
             }
             hzText = "\(lastTone.note) · \(formatHz(lastTone.frequency)) · \(hzText)"
         }
-        let ticks = stride(from: -20, through: 20, by: 2).map { cents in
-            DialTick(cents: cents, angle: Double(cents) * 3.9,
-                     length: cents == 0 ? 24 : cents % 10 == 0 ? 18 : 12,
+        let ticks = (precision ? Array(stride(from: -20, through: 20, by: 2)) : standardTicks).map { cents in
+            DialTick(cents: cents, angle: dialAngle(cents: Double(cents), precision: precision),
+                     length: cents == 0 ? 24 : (precision ? [10, 20] : [20, 50, 100, 200]).contains(abs(cents)) ? 18 : 12,
                      color: aimed && abs(Double(cents)) <= tolerance
                         ? (confirmed ? .inTune : .inTuneDim) : .tick)
         }
         return Dial(noteName: note.name, octave: note.octave, stateColor: state,
                     noteColor: reading == nil ? .tertiary : state, guidanceColor: guideColor,
                     guidance: guidance, icon: icon, centsText: centsText, hzText: hzText,
-                    ticks: ticks, needleAngle: max(-20, min(20, reading?.displayCents ?? 0)) * 3.9,
+                    ticks: ticks, needleAngle: dialAngle(cents: reading?.displayCents ?? 0, precision: precision),
                     needleVisible: reading != nil, opacity: opacity)
+    }
+
+    private static let standardTicks: [Int] = {
+        let sharp = [5, 10, 15, 20, 30, 40, 50, 100, 150, 200]
+        return sharp.reversed().map { -$0 } + [0] + sharp
+    }()
+
+    /// Where on the dial a deviation sits, in degrees from upright.
+    ///
+    /// The standard dial reaches two semitones, so that a slack **String** moves the needle from
+    /// the first turn of the peg instead of leaving it against the stop, and it is drawn finest
+    /// around the middle, where the player finishes. Even there a cent is under three points: a
+    /// string is never stiller than a cent or so, and a dial that magnifies that looks nervous.
+    /// The fine dial is even, for whoever asks for it.
+    static func dialAngle(cents: Double, precision: Bool) -> Double {
+        if precision { return max(-20, min(20, cents)) * 3.9 }
+        let clamped = max(-200, min(200, cents))
+        return 78 * asinh(clamped / 40) / asinh(5)
     }
 
     /// Names the Reading's actual aim, never a previously selected String. Without
@@ -163,13 +183,15 @@ enum TunerPresentation: Sendable {
         String(format: "%.1f", frequency) + " Hz"
     }
 
-    /// Computes needle/readout opacity fading from 1.0 to 0.4 over the display hold duration.
+    /// Computes needle/readout opacity: full until the reading becomes a held one, then
+    /// fading to 0.4 by the end of the display hold, so the fade never starts with a step.
     /// Clamped to [minHoldOpacity, 1.0]. Fresh readings always return 1.0.
     static func holdOpacity(for reading: TunerReading?, now: TimeInterval) -> Double {
         guard let reading else { return 1.0 }
         guard reading.freshness == .held else { return 1.0 }
         let elapsed = max(0.0, now - reading.lastFreshAt)
-        let progress = min(1.0, elapsed / displayHoldDuration)
+        let start = ReadingEngine.heldAfter
+        let progress = min(1.0, max(0.0, elapsed - start) / (displayHoldDuration - start))
         let opacity = 1.0 - (1.0 - minHoldOpacity) * progress
         return max(minHoldOpacity, min(1.0, opacity))
     }

@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import os
 
 /// The live microphone: `AVAudioEngine` behind the `MicrophoneSource` seam.
 ///
@@ -11,8 +12,11 @@ import Foundation
 /// buffer, the capture-edge clock — is a collaborator this file names and a
 /// caller cannot, in `AudioSessionConfiguration` and `AudioRingBuffer`.
 final class AVAudioEngineMicrophone: @unchecked Sendable {
-    private let engine = AVAudioEngine()
-    private var sink: AVAudioSinkNode?
+    /// Made afresh for every start. An engine keeps the input format it first saw, and
+    /// one that has lived through a route change or a media-services reset cannot be
+    /// trusted to notice that the hardware now runs at another rate.
+    private var engine: AVAudioEngine?
+    private var configurationObserver: NSObjectProtocol?
     private var relay: CaptureRelay?
     private var isRunningInternal = false
     private let queue = DispatchQueue(label: "com.strumkit.audiocapture", qos: .userInteractive)
@@ -25,7 +29,19 @@ final class AVAudioEngineMicrophone: @unchecked Sendable {
     private let eventLock = NSLock()
     private var _onEvent: (@Sendable (MicrophoneEvent) -> Void)?
 
-    init() {}
+    init() {
+        // Once, and never changed: notifications arrive on threads of their own.
+        //
+        // The session configuration reports the raw notifications; the seam reports what the
+        // tuner has to absorb. An interruption beginning and one ending are the same fact
+        // with different answers to "may I resume?".
+        sessionConfiguration.onInterruption = { [weak self] began, shouldResume in
+            self?.emit(.interrupted(resumable: !began && shouldResume))
+        }
+        sessionConfiguration.onInputLost = { [weak self] in
+            self?.emit(.routeChanged)
+        }
+    }
 }
 
 extension AVAudioEngineMicrophone: MicrophoneSource {
@@ -39,17 +55,6 @@ extension AVAudioEngineMicrophone: MicrophoneSource {
             eventLock.lock()
             _onEvent = newValue
             eventLock.unlock()
-
-            // The session configuration reports the raw notifications; the seam
-            // reports what the tuner has to absorb. An interruption beginning and
-            // one ending are the same fact with different answers to "may I
-            // resume?".
-            sessionConfiguration.onInterruption = { [weak self] began, shouldResume in
-                self?.emit(.interrupted(resumable: !began && shouldResume))
-            }
-            sessionConfiguration.onRouteChange = { [weak self] _ in
-                self?.emit(.routeChanged)
-            }
         }
     }
 
@@ -105,8 +110,11 @@ extension AVAudioEngineMicrophone: MicrophoneSource {
             guard !self.isRunningInternal else { return }
 
             try self.sessionConfiguration.activate()
+            // A start that fails gives the session back; `stop` has nothing to stop then.
+            defer { if !self.isRunningInternal { self.sessionConfiguration.deactivate() } }
 
-            let inputNode = self.engine.inputNode
+            let engine = AVAudioEngine()
+            let inputNode = engine.inputNode
             let inputFormat = inputNode.outputFormat(forBus: 0)
 
             guard inputFormat.channelCount > 0, inputFormat.sampleRate > 0 else {
@@ -123,33 +131,50 @@ extension AVAudioEngineMicrophone: MicrophoneSource {
                 return noErr
             }
 
-            self.detachSink()
-            self.engine.attach(sink)
-            self.engine.connect(inputNode, to: sink, format: inputFormat)
-            self.sink = sink
+            engine.attach(sink)
+            engine.connect(inputNode, to: sink, format: inputFormat)
+            self.engine = engine
             self.relay = relay
 
             do {
-                self.engine.prepare()
-                try self.engine.start()
+                engine.prepare()
+                try engine.start()
                 relay.start()
                 self.isRunningInternal = true
+                self.watch(engine)
             } catch {
                 print("[StrumKit] Failed to start AVAudioEngine: \(error.localizedDescription)")
-                self.detachSink()
+                self.tearDown()
                 throw AudioCaptureError.engineFailed(error.localizedDescription)
             }
         }
     }
 
-    private func detachSink() {
-        relay?.stop()
-        relay = nil
-        if let sink {
-            engine.disconnectNodeInput(sink)
-            engine.detach(sink)
+    /// The engine stops itself when the hardware's format changes under it, and says so
+    /// only here. Without this the tuner would sit at "listening" and hear nothing.
+    private func watch(_ engine: AVAudioEngine) {
+        configurationObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
+        ) { [weak self] _ in
+            guard let self else { return }
+            // Off the notifying thread: the engine must not be torn down from inside its
+            // own notification.
+            self.queue.async {
+                guard self.isRunningInternal, let current = self.engine, !current.isRunning else { return }
+                self.emit(.routeChanged)
+            }
         }
-        sink = nil
+    }
+
+    private func tearDown() {
+        if let configurationObserver {
+            NotificationCenter.default.removeObserver(configurationObserver)
+        }
+        configurationObserver = nil
+        engine?.stop()
+        relay?.stop()
+        engine = nil
+        relay = nil
     }
 
     /// Stops audio capture and removes the sink.
@@ -161,8 +186,7 @@ extension AVAudioEngineMicrophone: MicrophoneSource {
     func stop() {
         queue.sync {
             guard self.isRunningInternal else { return }
-            self.engine.stop()
-            self.detachSink()
+            self.tearDown()
             self.isRunningInternal = false
 
             self.sessionConfiguration.deactivate()
@@ -186,13 +210,14 @@ private final class CaptureRelay: @unchecked Sendable {
     private let sampleRate: Double
     private let deliver: @Sendable (CapturedWindow) -> Void
 
-    private var guardLock = os_unfair_lock()
+    private let guardLock = OSAllocatedUnfairLock()
     private var ring: [Float]
     private var readIndex = 0
     private var available = 0
     /// Host time, in seconds, of the last sample written.
     private var lastEnd: TimeInterval = 0
-    private var overruns = 0
+    /// Set when the ring overflowed; the next delivery says so (ADR 0002).
+    private var lostAudio = false
     private var running = false
 
     private let wake = DispatchSemaphore(value: 0)
@@ -208,9 +233,9 @@ private final class CaptureRelay: @unchecked Sendable {
     }
 
     func start() {
-        os_unfair_lock_lock(&guardLock)
+        guardLock.lock()
         running = true
-        os_unfair_lock_unlock(&guardLock)
+        guardLock.unlock()
         thread.async { [self] in
             while isRunning {
                 _ = wake.wait(timeout: .now() + .milliseconds(100))
@@ -220,15 +245,15 @@ private final class CaptureRelay: @unchecked Sendable {
     }
 
     func stop() {
-        os_unfair_lock_lock(&guardLock)
+        guardLock.lock()
         running = false
-        os_unfair_lock_unlock(&guardLock)
+        guardLock.unlock()
         wake.signal()
     }
 
     private var isRunning: Bool {
-        os_unfair_lock_lock(&guardLock)
-        defer { os_unfair_lock_unlock(&guardLock) }
+        guardLock.lock()
+        defer { guardLock.unlock() }
         return running
     }
 
@@ -247,12 +272,12 @@ private final class CaptureRelay: @unchecked Sendable {
         let end = start + Double(frames) / sampleRate
         let capacity = ring.count
 
-        os_unfair_lock_lock(&guardLock)
+        guardLock.lock()
         if available + frames > capacity {
             // The delivery thread has stalled for two seconds. Start again from now.
             available = 0
             readIndex = 0
-            overruns += 1
+            lostAudio = true
         }
         var writeIndex = (readIndex + available) % capacity
         ring.withUnsafeMutableBufferPointer { out in
@@ -273,20 +298,31 @@ private final class CaptureRelay: @unchecked Sendable {
         }
         available += frames
         lastEnd = end
-        os_unfair_lock_unlock(&guardLock)
+        guardLock.unlock()
 
         wake.signal()
     }
 
     /// Delivery thread.
     private func drain() {
-        os_unfair_lock_lock(&guardLock)
-        let count = available
+        guardLock.lock()
+        let waiting = available
+        guardLock.unlock()
+        guard waiting > 0 else { return }
+
+        // Allocated with the lock free, so the audio thread never waits on the allocator.
+        var samples = [Float](repeating: 0, count: waiting)
+
+        guardLock.lock()
+        // Only this thread takes samples out, so there are at least as many as before —
+        // unless the ring overflowed in between and was started again.
+        let count = min(waiting, available)
         guard count > 0 else {
-            os_unfair_lock_unlock(&guardLock)
+            guardLock.unlock()
             return
         }
-        var samples = [Float](repeating: 0, count: count)
+        // Whatever arrived since was captured after the last sample taken here.
+        let left = available - count
         let capacity = ring.count
         let from = readIndex
         ring.withUnsafeBufferPointer { source in
@@ -299,14 +335,17 @@ private final class CaptureRelay: @unchecked Sendable {
             }
         }
         readIndex = (from + count) % capacity
-        available = 0
-        let end = lastEnd
-        os_unfair_lock_unlock(&guardLock)
+        available = left
+        let end = lastEnd - Double(left) / sampleRate
+        let gap = lostAudio
+        lostAudio = false
+        guardLock.unlock()
+        if count < waiting { samples.removeLast(waiting - count) }
 
         if !reportedCadence {
             reportedCadence = true
             print("[StrumKit] capture: \(count) frames per delivery at \(Int(sampleRate)) Hz")
         }
-        deliver(CapturedWindow(samples: samples, sampleRate: sampleRate, captureEnd: end))
+        deliver(CapturedWindow(samples: samples, sampleRate: sampleRate, captureEnd: end, followsGap: gap))
     }
 }

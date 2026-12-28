@@ -142,6 +142,30 @@ struct ListeningLifecycleTests {
         #expect(rig.source.startCount == starts + 1)
     }
 
+    @Test("Two reports of one route change re-arm once")
+    func duplicateRouteChangeRearmsOnce() async {
+        let rig = makeRig()
+        await rig.lifecycle.start()
+        let starts = rig.source.startCount
+
+        rig.source.raise(.routeChanged)
+        rig.source.raise(.routeChanged)
+        await settled()
+        #expect(rig.lifecycle.status == .listening)
+        #expect(rig.source.startCount == starts + 1)
+    }
+
+    @Test("Stopping straight after a route change stays stopped")
+    func stopDuringRearmWins() async {
+        let rig = makeRig()
+        await rig.lifecycle.start()
+        rig.source.raise(.routeChanged)
+        rig.lifecycle.stop()
+        await settled()
+        #expect(rig.lifecycle.status == .paused)
+        #expect(rig.source.isStarted == false)
+    }
+
     @Test("A microphone event means nothing to a tuner the player paused")
     func eventsAfterStopAreIgnored() async {
         let rig = makeRig()

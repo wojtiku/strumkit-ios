@@ -23,6 +23,73 @@ struct MicrophoneSeamTests {
         #expect(source.permissionRequestCount == 0)
     }
 
+    @Test("A buffer delivered late by a stopped run of the microphone does not reach the next")
+    func testLateAudioFromAnOldStreamIsDropped() throws {
+        let source = LateMicrophone()
+        let session = TunerAnalysisSession()
+        try session.start(source: source, config: TunerConfig(), targets: [])
+        try session.start(source: source, config: TunerConfig(), targets: [])
+        let window = CapturedWindow(samples: [Float](repeating: 0.1, count: 512), sampleRate: 48000, captureEnd: 0)
+
+        source.deliveries[0](window)
+        session.waitUntilIdle()
+        #expect(session.inputLevel.frames == 0)
+        source.deliveries[1](window)
+        session.waitUntilIdle()
+        #expect(session.inputLevel.frames == 1)
+
+        session.stop()
+        source.deliveries[1](window)
+        session.waitUntilIdle()
+        #expect(session.inputLevel.frames == 1)
+    }
+
+    @Test("Audio the microphone lost is not joined over", arguments: [false, true])
+    @MainActor
+    func testLostAudioRestartsTheStream(lost: Bool) async throws {
+        let source = LateMicrophone()
+        let session = TunerAnalysisSession()
+        let tuning = Tuning.resolve(instrument: .ukulele, tuningId: "high-g", customMidi: [], mode: .chromatic, a4: 440)
+        var readings = 0
+        session.onSnapshotPublished = { if $0.reading != nil { readings += 1 } }
+        try session.start(source: source, config: tuning.config, targets: tuning.targets)
+
+        // A steady A4 in pieces too short to read on their own.
+        for piece in 0..<40 {
+            let samples = (0..<1024).map { (i: Int) -> Float in
+                let time = Double(piece * 1024 + i) / 48000
+                return Float(0.1 * sin(2 * Double.pi * 440 * time))
+            }
+            source.deliveries[0](CapturedWindow(samples: samples, sampleRate: 48000, captureEnd: 0, followsGap: lost))
+            session.waitUntilIdle()
+        }
+        await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+        #expect((readings > 0) == !lost)
+    }
+
+    @Test("A route change reported by a capture since replaced is ignored; an interruption is not")
+    @MainActor
+    func testStaleRouteChangeIsIgnored() async throws {
+        let source = LateMicrophone()
+        let session = TunerAnalysisSession()
+        var events = 0
+        session.onSourceEvent = { _ in events += 1 }
+        try session.start(source: source, config: TunerConfig(), targets: [])
+        let old = try #require(source.onEvent)
+        try session.start(source: source, config: TunerConfig(), targets: [])
+        let current = try #require(source.onEvent)
+
+        old(.routeChanged)
+        await settled()
+        #expect(events == 0)
+        current(.routeChanged)
+        await settled()
+        #expect(events == 1)
+        old(.interrupted(resumable: false))
+        await settled()
+        #expect(events == 2)
+    }
+
     @Test("An interruption leaves the source stopped, not merely the analysis")
     @MainActor
     func testInterruptionLeavesTheSourceStopped() async {
@@ -179,4 +246,15 @@ struct MicrophoneSeamTests {
             await Task.yield()
         }
     }
+}
+
+/// Keeps every delivery closure it was ever given, as a capture thread caught mid-buffer does.
+private final class LateMicrophone: MicrophoneSource, @unchecked Sendable {
+    var permissionStatus: AudioPermissionStatus { .authorized }
+    let sampleRate = 48000.0
+    var onEvent: (@Sendable (MicrophoneEvent) -> Void)?
+    var deliveries: [@Sendable (CapturedWindow) -> Void] = []
+    func requestPermission() async -> Bool { true }
+    func start(delivering: @escaping @Sendable (CapturedWindow) -> Void) throws { deliveries.append(delivering) }
+    func stop() {}
 }

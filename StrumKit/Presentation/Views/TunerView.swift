@@ -68,6 +68,11 @@ struct TunerView: View {
             TuningSheetView(viewModel: viewModel)
         }
         .task { await viewModel.start() }
+        // Both hands are on the instrument, so nobody is touching the screen to keep it lit.
+        .onChange(of: viewModel.engineStatus, initial: true) { _, status in
+            UIApplication.shared.isIdleTimerDisabled = status == .listening
+        }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
             case .active:

@@ -35,6 +35,10 @@ final class TunerAnalysisSession: @unchecked Sendable {
 
     private let lock = NSLock()
     private var activeGeneration: UInt64 = 1
+    /// Which run of the microphone audio is accepted from. A capture thread can still be
+    /// handing over its last buffer after the source was stopped, and that must not find
+    /// its way into the next stream. Changes of configuration do not touch it.
+    private var activeStream: UInt64 = 0
     private var mailbox: [Message] = []
     private var queuedSamples = 0
     private var isWorkerScheduled = false
@@ -45,6 +49,9 @@ final class TunerAnalysisSession: @unchecked Sendable {
     private var _guidedProgress: [Bool]
     private var _guidedTargetIndex = 0
     private var _inputLevel = InputLevel()
+    #if DEBUG
+    private var recent = RecentAudio()
+    #endif
     private var _analysisHook: (@Sendable (_ sampleCount: Int, _ queueDelayMs: Double) -> Void)?
     /// The microphone this session is listening to, whether or not its tap is running.
     private var activeSource: MicrophoneSource?
@@ -90,6 +97,14 @@ final class TunerAnalysisSession: @unchecked Sendable {
     var guidedTargetIndex: Int { withLock { _guidedTargetIndex } }
     var inputLevel: InputLevel { withLock { _inputLevel } }
 
+    #if DEBUG
+    /// What the microphone delivered lately, as a WAV file, or `nil` if it has delivered nothing.
+    func recentAudio() -> Data? {
+        let recent = withLock { self.recent }
+        return recent.isEmpty ? nil : recent.wav()
+    }
+    #endif
+
     private func withLock<T>(_ body: () -> T) -> T {
         lock.lock()
         defer { lock.unlock() }
@@ -102,6 +117,7 @@ final class TunerAnalysisSession: @unchecked Sendable {
     func start(config: TunerConfig, targets: [StringTarget]) {
         lock.lock()
         activeGeneration &+= 1
+        activeStream &+= 1
         currentConfig = config
         currentTargets = targets
         _guidedProgress = Array(repeating: false, count: targets.count)
@@ -118,14 +134,14 @@ final class TunerAnalysisSession: @unchecked Sendable {
         detachSource()
         start(config: config, targets: targets)
 
+        let stream = withLock { activeSource = source; return activeStream }
         source.onEvent = { [weak self] event in
-            self?.handleSourceEvent(event)
+            self?.handleSourceEvent(event, stream: stream)
         }
-        withLock { activeSource = source }
 
         do {
             try source.start { [weak self] window in
-                self?.submit(window.samples, sampleRate: window.sampleRate, hostEnd: window.captureEnd)
+                self?.submit(window.samples, sampleRate: window.sampleRate, hostEnd: window.captureEnd, stream: stream, followsGap: window.followsGap)
             }
         } catch {
             detachSource()
@@ -136,6 +152,7 @@ final class TunerAnalysisSession: @unchecked Sendable {
     func stop() {
         lock.lock()
         activeGeneration &+= 1
+        activeStream &+= 1
         // Configuration changes still waiting are kept; audio is not, and whatever
         // the engine was tracking belongs to a stream that has ended.
         dropQueuedAudioLocked()
@@ -197,9 +214,14 @@ final class TunerAnalysisSession: @unchecked Sendable {
         source.stop()
     }
 
-    private func handleSourceEvent(_ event: MicrophoneEvent) {
+    private func handleSourceEvent(_ event: MicrophoneEvent, stream: UInt64) {
         Task { @MainActor [weak self] in
-            self?.absorbSourceEvent(event)
+            guard let self else { return }
+            // A route change is about the capture that was running when it was raised. By now
+            // that one may have been replaced, or stopped so that a tone can play. An
+            // interruption is about the whole session, and its end always comes after a stop.
+            if case .routeChanged = event, self.withLock({ self.activeStream }) != stream { return }
+            self.absorbSourceEvent(event)
         }
     }
 
@@ -213,9 +235,17 @@ final class TunerAnalysisSession: @unchecked Sendable {
 
     /// Queues captured audio for the worker. Called from the capture callback: it
     /// never waits on analysis.
-    internal func submit(_ samples: [Float], sampleRate: Double, hostEnd: TimeInterval?) {
+    internal func submit(_ samples: [Float], sampleRate: Double, hostEnd: TimeInterval?, stream: UInt64? = nil, followsGap: Bool = false) {
         guard !samples.isEmpty else { return }
         lock.lock()
+        if let stream, stream != activeStream {
+            lock.unlock()
+            return
+        }
+        #if DEBUG
+        recent.append(samples, sampleRate: sampleRate)
+        #endif
+        if followsGap { mailbox.append(.discontinuity) }
         if queuedSamples + samples.count > Self.queueCapacitySamples {
             // The worker has lost the stream. Say so, rather than hand it a stream with
             // a hole in it.

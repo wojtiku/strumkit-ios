@@ -55,6 +55,17 @@ final class TunerViewModel {
         session.inputLevel
     }
 
+    #if DEBUG
+    /// Writes out what the tuner has just been listening to, for `Tools/tuner-bench/replay.sh`.
+    func saveRecentAudio() -> URL? {
+        guard let audio = session.recentAudio() else { return nil }
+        let stamp = Date.now.formatted(.iso8601.timeSeparator(.omitted).dateTimeSeparator(.standard))
+        let url = URL.temporaryDirectory.appending(path: "strumkit-\(config.instrument.rawValue)-\(stamp).wav")
+        do { try audio.write(to: url) } catch { return nil }
+        return url
+    }
+    #endif
+
     // MARK: - Collaborators
     private let preferencesStore: TunerPreferencesStore
     private let session: TunerAnalysisSession

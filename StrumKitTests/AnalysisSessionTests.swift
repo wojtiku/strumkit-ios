@@ -202,6 +202,21 @@ struct AnalysisSessionTests {
         #expect(analysed.get() == 5, "The first callback, and the four that arrived after the restart")
     }
 
+    @Test("The last seconds heard can be kept as a WAV file of the same samples")
+    func recentAudioIsWhatWasHeard() throws {
+        let session = Self.makeSession()
+        #expect(session.recentAudio() == nil)
+        let audio = Self.tone(440.0, seconds: 20.0)
+        for piece in Self.chunks(audio, of: 1024) {
+            session.submit(piece, sampleRate: Self.rate, hostEnd: nil)
+            session.waitUntilIdle()
+        }
+        let wav = try #require(session.recentAudio())
+        let kept = wav.dropFirst(44).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+        #expect(kept.count == Int(Self.rate * RecentAudio.seconds))
+        #expect(kept.last == audio[(audio.count / 1024) * 1024 - 1] || kept.last == audio.last)
+    }
+
     @Test("Stop increments generation and prevents publication of in-flight results")
     func stopInvalidatesInFlightResults() async throws {
         let session = Self.makeSession()

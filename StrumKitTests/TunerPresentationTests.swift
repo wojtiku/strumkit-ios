@@ -94,7 +94,7 @@ struct TunerPresentationTests {
         #expect(TunerPresentation.holdOpacity(for: fresh, now: 10.5) == 1.0)
     }
 
-    @Test("Hold opacity fades linearly from 1.0 to 0.4 over display hold duration")
+    @Test("Hold opacity stays full until the reading is held, then fades to 0.4 by the end of the hold")
     func testHoldOpacityHeldFading() {
         let held = makeReading(at: 10.5, lastFreshAt: 10.0, freshness: .held)
 
@@ -102,8 +102,10 @@ struct TunerPresentationTests {
         let atZero = TunerPresentation.holdOpacity(for: held, now: 10.0)
         #expect(abs(atZero - 1.0) < 1e-4)
 
-        // At halfway (elapsed = 0.5s): opacity = 0.7
-        let atHalf = TunerPresentation.holdOpacity(for: held, now: 10.5)
+        // Still full when it becomes a held reading (0.4 s), and halfway down at 0.7 s
+        let atOnset = TunerPresentation.holdOpacity(for: held, now: 10.0 + ReadingEngine.heldAfter)
+        #expect(abs(atOnset - 1.0) < 1e-4)
+        let atHalf = TunerPresentation.holdOpacity(for: held, now: 10.7)
         #expect(abs(atHalf - 0.7) < 1e-4)
 
         // At expiration edge (elapsed = 1.0s): opacity = 0.4
@@ -342,7 +344,7 @@ struct TunerPresentationTests {
                                holdFade: 0.4, readoutCents: readoutCents)
     }
 
-    @Test("Held and Sustained dimming combine without restoring authority")
+    @Test("A held Reading fades from full strength and never regains authority")
     func heldSustainedOpacity() {
         let reading = makeReading(freshness: .held, evidence: .sustained)
         for now in [10.0, 10.5, 11.0, 12.0] {
@@ -350,7 +352,7 @@ struct TunerPresentationTests {
             let result = TunerPresentation.dial(reading: reading, lastTone: nil, feedback: .tracking,
                 precision: false, selectedTarget: Self.a4Target, mode: .manual,
                 holdFade: fade, readoutCents: nil)
-            #expect(result.opacity == min(fade, TunerPresentation.sustainedOpacity))
+            #expect(result.opacity == fade)
             #expect(result.guidance == "Last reading — pluck again")
             #expect(result.icon == nil)
             #expect(!result.ticks.contains { $0.color == .inTune })
@@ -361,12 +363,16 @@ struct TunerPresentationTests {
     func dialGeometry() {
         let standard = dial()
         #expect(standard.ticks.count == 21)
-        #expect(standard.ticks.first?.angle == -78)
-        #expect(standard.ticks.last?.angle == 78)
-        #expect(standard.ticks.filter { $0.color == .inTuneDim }.map(\.cents) == [-4, -2, 0, 2, 4])
+        #expect(abs(standard.ticks.first!.angle + 78) < 1e-9)
+        #expect(abs(standard.ticks.last!.angle - 78) < 1e-9)
+        #expect(standard.ticks.filter { $0.color == .inTuneDim }.map(\.cents) == [-5, 0, 5])
         #expect(dial(precision: true).ticks.filter { $0.color == .inTuneDim }.map(\.cents) == [-2, 0, 2])
         #expect(standard.ticks.first { $0.cents == 0 }?.length == 24)
-        #expect(standard.ticks.first { $0.cents == 10 }?.length == 18)
+        #expect(standard.ticks.first { $0.cents == 50 }?.length == 18)
+        #expect(standard.ticks.map(\.cents).max() == 200)
+        // The needle goes on moving where a slack string is.
+        #expect(TunerPresentation.dialAngle(cents: -150, precision: false) < TunerPresentation.dialAngle(cents: -100, precision: false) - 10)
+        #expect(dial(precision: true).ticks.map(\.cents).max() == 20)
     }
 
     @Test("Dial colour and guidance distinguish proximity from confirmation")
@@ -378,11 +384,12 @@ struct TunerPresentationTests {
         let fine = dial(makeReading(cents: 3, inTune: false), precision: true)
         #expect(fine.stateColor == .offPitch)
         #expect(fine.icon == "arrow.down")
-        #expect(dial(makeReading(cents: -30, inTune: false)).needleAngle == -78)
+        #expect(abs(dial(makeReading(cents: -260, inTune: false)).needleAngle + 78) < 1e-9)
+        #expect(dial(makeReading(cents: -30, inTune: false), precision: true).needleAngle == -78)
         #expect(dial(makeReading(cents: -30, inTune: false)).icon == "arrow.up")
         let confirmed = dial(makeReading())
         #expect(confirmed.icon == "checkmark")
-        #expect(confirmed.ticks.filter { $0.color == .inTune }.count == 5)
+        #expect(confirmed.ticks.filter { $0.color == .inTune }.count == 3)
         #expect(confirmed.hzText == "Heard 440.0 Hz · Target 440.0 Hz")
     }
 

@@ -54,8 +54,14 @@ final class FaithfulPresentation: @unchecked Sendable {
     /// second, and that is the default.
     let minimumIntervalMs: Double
 
-    init(minimumIntervalMs: Double = 1000.0 / 12.0) {
+    /// How long a reading may be missing before the display is told it is only held. A
+    /// decaying string drops the odd hop; calling the reading old for one hop and new
+    /// again on the next is a flicker, not information. The reference has no such grace.
+    let graceMs: Double
+
+    init(minimumIntervalMs: Double = 1000.0 / 12.0, graceMs: Double = 0) {
         self.minimumIntervalMs = minimumIntervalMs
+        self.graceMs = graceMs
     }
 
     func reset() {
@@ -83,6 +89,9 @@ final class FaithfulPresentation: @unchecked Sendable {
             lastFreshTime = time
         }
         if (time - lastDisplay) < minimumIntervalMs {
+            return .skipped
+        }
+        if !isFresh, latest != nil, (time - lastReading) < graceMs {
             return .skipped
         }
         lastDisplay = time

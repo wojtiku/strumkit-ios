@@ -8,9 +8,13 @@ struct CapturedWindow: Sendable {
     /// (`resultAgeMs`) is measured from here, so it must not be a media timeline.
     let captureEnd: TimeInterval
 
-    init(samples: [Float], sampleRate: Double, captureEnd: TimeInterval) {
+    /// Audio was lost between the window before this one and this one.
+    let followsGap: Bool
+
+    init(samples: [Float], sampleRate: Double, captureEnd: TimeInterval, followsGap: Bool = false) {
         self.samples = samples
         self.sampleRate = sampleRate
         self.captureEnd = captureEnd
+        self.followsGap = followsGap
     }
 }

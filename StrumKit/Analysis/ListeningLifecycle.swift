@@ -146,7 +146,9 @@ final class ListeningLifecycle {
     /// the tap.
     private func rearm() {
         Task { [weak self] in
-            await self?.arm()
+            // The player may have stopped listening, or asked for a tone, since.
+            guard let self, self.intent, self.activeToneStringIndex == nil else { return }
+            await self.arm()
         }
     }
 
@@ -159,6 +161,11 @@ final class ListeningLifecycle {
             set(.requesting)
             guard await source.requestPermission() else {
                 set(.denied)
+                return
+            }
+            // The question can stay on screen for a long time.
+            guard intent else {
+                set(.paused)
                 return
             }
         case .denied:

@@ -5,8 +5,8 @@ import Foundation
 /// the notifications that report changes to it.
 ///
 /// Behind the microphone seam. What the session is asked for — a measurement-mode
-/// category so Apple's voice processing leaves the low strings alone, a 20 ms
-/// preferred I/O duration, a cardioid pattern on the built-in mic — is a property of
+/// category so Apple's voice processing leaves the low strings alone, a 10 ms
+/// preferred I/O duration, never a Bluetooth headset's microphone — is a property of
 /// the device the tuner happens to be running on, and nothing above the seam can act
 /// on any of it.
 ///
@@ -21,13 +21,14 @@ final class AudioSessionConfiguration: @unchecked Sendable {
     /// Reports that the system took the session away and, if it gave it back,
     /// whether it invited capture to resume.
     var onInterruption: (@Sendable (_ began: Bool, _ shouldResume: Bool) -> Void)?
-    /// Reports that the input device or its route changed, so a running tap is on
-    /// the wrong input.
-    var onRouteChange: (@Sendable (_ reason: AVAudioSession.RouteChangeReason) -> Void)?
+    /// Reports that a running capture is on the wrong input, or on one that no longer
+    /// exists: a device was plugged in or pulled out, or the system's audio restarted.
+    var onInputLost: (@Sendable () -> Void)?
 
     #if os(iOS)
     private var interruptionObserver: NSObjectProtocol?
     private var routeChangeObserver: NSObjectProtocol?
+    private var mediaResetObserver: NSObjectProtocol?
     #endif
 
     /// Configures and activates the shared session, and subscribes to the
@@ -36,31 +37,28 @@ final class AudioSessionConfiguration: @unchecked Sendable {
         #if os(iOS)
         let session = AVAudioSession.sharedInstance()
         do {
-            // Measurement mode disables Apple's auto-gain-control (AGC) and high-pass voice filters,
-            // preserving low-frequency guitar harmonics (e.g., E2 82Hz).
+            // Measurement mode keeps Apple's gain control and voice filters off the signal:
+            // both reshape a decaying string, and the high-pass eats a low E.
+            //
+            // Bluetooth is allowed for playback only. Allowing the hands-free profile makes
+            // the headset's microphone the input as soon as AirPods are in — a voice
+            // microphone, at the player's ear, band-limited and noise-suppressed.
             try session.setCategory(
                 .playAndRecord,
                 mode: .measurement,
-                options: [.defaultToSpeaker, .allowBluetoothHFP, .mixWithOthers]
+                options: [.defaultToSpeaker, .allowBluetoothA2DP, .mixWithOthers]
             )
+            // The built-in microphone's own rate, so nothing is resampled on the way in.
+            // A preference: an interface that runs at another rate keeps it.
+            try? session.setPreferredSampleRate(48_000)
+            // Without this the confirmation tap is silenced for as long as the tuner listens.
+            try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
             // Ten milliseconds: each hardware buffer is handed straight to the analysis,
             // so this is how evenly, and how late, the readings arrive.
             try session.setPreferredIOBufferDuration(0.010)
 
-            // 1. Hardware Microphone Directionality: Cardioid pattern rejects off-axis room noise
-            if let inputs = session.availableInputs,
-               let builtInMic = inputs.first(where: { $0.portType == .builtInMic }) {
-                if let dataSources = builtInMic.dataSources {
-                    for source in dataSources {
-                        if let supportedPatterns = source.supportedPolarPatterns,
-                           supportedPatterns.contains(.cardioid) {
-                            try? source.setPreferredPolarPattern(.cardioid)
-                        }
-                    }
-                }
-            }
-
-            // Avoid forcing maximum hardware gain as a generic quiet-signal fix (Task 7 requirement).
+            // Hardware gain is left alone: raising it raises the room with the string, and
+            // the detector works on the ratio between the two.
 
             try session.setActive(true, options: .notifyOthersOnDeactivation)
 
@@ -103,7 +101,25 @@ final class AudioSessionConfiguration: @unchecked Sendable {
                           let reasonValue = userInfo[AVAudioSessionRouteChangeReasonKey] as? UInt,
                           let reason = AVAudioSession.RouteChangeReason(rawValue: reasonValue) else { return }
 
-                    self.onRouteChange?(reason)
+                    // Activating the session reports a route change of its own. Only a
+                    // change of device is a reason to start again; answering the others
+                    // would have the tuner restarting because it had just started.
+                    switch reason {
+                    case .newDeviceAvailable, .oldDeviceUnavailable, .wakeFromSleep:
+                        self.onInputLost?()
+                    default:
+                        break
+                    }
+                }
+            }
+
+            if self.mediaResetObserver == nil {
+                self.mediaResetObserver = NotificationCenter.default.addObserver(
+                    forName: AVAudioSession.mediaServicesWereResetNotification,
+                    object: session,
+                    queue: nil
+                ) { [weak self] _ in
+                    self?.onInputLost?()
                 }
             }
         } catch {
@@ -134,6 +150,9 @@ final class AudioSessionConfiguration: @unchecked Sendable {
             NotificationCenter.default.removeObserver(obs)
         }
         if let obs = routeChangeObserver {
+            NotificationCenter.default.removeObserver(obs)
+        }
+        if let obs = mediaResetObserver {
             NotificationCenter.default.removeObserver(obs)
         }
     }

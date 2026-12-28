@@ -32,7 +32,7 @@ RED    := \033[31m
 RESET  := \033[0m
 BOLD   := \033[1m
 
-.PHONY: help open run build test clean project xcode logs screenshot stop
+.PHONY: help open run build test bench clean project xcode logs screenshot stop
 
 # Default target: display help
 help:
@@ -42,6 +42,7 @@ help:
 	@echo -e "  $(GREEN)make open$(RESET)       Rebuild, install, and launch in iOS Simulator (alias: make run)"
 	@echo -e "  $(GREEN)make build$(RESET)      Compile the StrumKit app target"
 	@echo -e "  $(GREEN)make test$(RESET)       Run all unit tests"
+	@echo -e "  $(GREEN)make bench$(RESET)      Compare the tuner with the web tuner on the same audio (SEED=n)"
 	@echo -e "  $(GREEN)make clean$(RESET)      Remove DerivedData and build artifacts"
 	@echo -e "  $(GREEN)make project$(RESET)    Regenerate StrumKit.xcodeproj using XcodeGen"
 	@echo -e "  $(GREEN)make xcode$(RESET)      Open the project in Xcode GUI"
@@ -103,6 +104,11 @@ else
 		-derivedDataPath $(TEST_DERIVED_DATA) \
 		$(TEST_OPT_FLAGS) | $(FORMATTER)
 endif
+
+# Score the tuner against the web tuner on a seeded corpus. No simulator needed.
+SEED ?= 1
+bench:
+	@Tools/tuner-bench/run.sh $(SEED)
 
 # Verify test-tuner parity contract and trace reproducibility
 verify-parity:

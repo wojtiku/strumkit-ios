@@ -20,6 +20,10 @@ targets:
       base:
         PRODUCT_NAME: StrumKit
         PRODUCT_BUNDLE_IDENTIFIER: com.strumkit.tuner
+        # Optimised in Debug too. Audio arrives every 21 ms, and at -Onone analysing it takes
+        # 15 ms on a fast Mac and longer on a phone: the tuner falls behind, throws audio away
+        # and starts again, and all of that looks like a bad tuner. See ADR 0006.
+        SWIFT_OPTIMIZATION_LEVEL: "-O"
         INFOPLIST_FILE: StrumKit/App/Info.plist
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -42,7 +46,7 @@ targets:
         CODE_SIGNING_REQUIRED: NO
         CODE_SIGN_IDENTITY: ""
         CODE_SIGNING_ALLOWED: NO
-        # The test target is built -O, the app target stays -Onone.
+        # The test target is built -O, as the app is.
         #
         # Not a preference. At -Onone the suite takes ~276 s and the test host is killed
         # by a watchdog partway through, which xcodebuild reports as dozens of failing

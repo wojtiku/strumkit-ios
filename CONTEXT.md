@@ -50,10 +50,9 @@ How loud the input is, and how loud what was heard within it. Determines whether
 _Avoid_: Volume, Amplitude, Signal strength, Gain
 
 **In tune**:
-A **Reading** is in tune when it is confirmed by 400 ms of continuous measured evidence
-within tolerance of its **Target**. Visual proximity (within ±5 cents) provides needle feedback,
-but completion and the in-tune verdict require sustained measured confirmation over this 400 ms
-window, preventing spurious transitions from brief frequency crossings or noise.
+A **Reading** is in tune when it is confirmed by 150 ms of continuous measured evidence
+within tolerance (±5 cents) of its **Target**. Completing a **String** in a guided sequence takes
+400 ms of it, so that a peg passing through the pitch does not move the player on.
 _Avoid_: Accurate, Correct, Tuned
 
 ### What the player is aiming at
@@ -78,7 +77,7 @@ _Avoid_: (for the Chromatic-mode case) Target, Detected target
 
 **Evidence**:
 Where a **Reading** came from, graded in two levels. **Measured** evidence includes
-current-window audio observations accepted by the detector — whether established by periodicity
+current-window audio observations accepted by the tuner — whether established by periodicity
 autocorrelation or supported spectral energy in the current window. **Sustained** evidence extends
 a **Note** already being tracked across missing, quiet, or held frames when fresh detection has gone
 quiet but the note has not. Only **Measured** evidence may declare a **String** in tune or complete
@@ -109,7 +108,8 @@ _Avoid_: Current, Live, New
 
 **Held reading**:
 The last **Fresh reading**, retained on screen for up to 1000 ms after audio detection ceases,
-deliberately de-emphasised with **Sustained** evidence. It preserves the last observed values
+deliberately de-emphasised with **Sustained** evidence. For the first 400 ms of silence the
+display is left exactly as it was; only then is the reading called held and begins to fade. It preserves the last observed values
 and its original `lastFreshAt` timestamp without re-aging as fresh, serving as a memory of what
 was heard rather than a claim about what is being heard now.
 _Avoid_: Stale, Cached, Last seen

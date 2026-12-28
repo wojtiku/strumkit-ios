@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted.
+Accepted. The detector's part, and the fixed 20 dB gate, are replaced by 0004.
 
 ## Context
 

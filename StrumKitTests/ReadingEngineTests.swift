@@ -67,7 +67,7 @@ struct ReadingEngineTests {
         #expect(hops.map(\.trace.frameIndex) == Array(0..<expected))
     }
 
-    @Test("A String completes on the hop the tracker confirms it, whether or not that hop is displayed")
+    @Test("A String completes after 400 ms in tune, later than the verdict, whether or not that hop is displayed")
     func completionIsDecidedBeforeTheThrottle() {
         let engine = ReadingEngine(configuration: Self.ukulele(mode: .guided))
         let hops = Self.push(Self.tone(Self.g4, seconds: 1.5), into: engine, chunk: 1024)
@@ -75,7 +75,8 @@ struct ReadingEngineTests {
         let firstConfirmed = hops.firstIndex { $0.trace.tracked?.inTune == true }
         let completed = hops.firstIndex { $0.completedString == 0 }
         #expect(firstConfirmed != nil, "An in-tune G4 held for 1.5 s must be confirmed")
-        #expect(completed == firstConfirmed)
+        let between = Double((completed ?? 0) - (firstConfirmed ?? 0)) * 1024 / Self.rate
+        #expect(between > 0.2 && between < 0.3)
         #expect(engine.guidedProgress == [true, false, false, false])
         #expect(engine.guidedTargetIndex == 1)
     }
