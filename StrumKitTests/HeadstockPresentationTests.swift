@@ -32,8 +32,9 @@ struct HeadstockPresentationTests {
                         #expect(state.accessibilityHint == (selectedIndex == 0
                             ? "Unlock this string and return to Auto" : "Lock tuning to this string"))
                     case .guided:
-                        #expect(state.tapAction == .none)
-                        #expect(state.accessibilityHint == "Guided targets advance automatically. Tapping a string does nothing.")
+                        #expect(state.tapAction == .selectGuided)
+                        #expect(state.accessibilityHint == (selectedIndex == 0
+                            ? "This is the string to tune now" : "Tune this string next"))
                     case .chromatic:
                         #expect(state.tapAction == .playTone)
                         #expect(state.accessibilityHint == "Play or stop this string’s reference tone")
@@ -115,7 +116,7 @@ struct HeadstockPresentationTests {
     }
 
     @Test func captionsFollowModeAndProgress() {
-        #expect(HeadstockPresentation.caption(mode: .auto, selectedNumber: 6, progress: [], count: 6) == .init(text: "", action: nil))
+        #expect(HeadstockPresentation.caption(mode: .auto, selectedNumber: 6, progress: [], count: 6) == .init(text: "Tap a string to lock onto it", action: nil))
         #expect(HeadstockPresentation.caption(mode: .manual, selectedNumber: 6, progress: [], count: 6) == .init(text: "Locked on string 6", action: .unlock))
         #expect(HeadstockPresentation.caption(mode: .guided, selectedNumber: 6, progress: [true, false, true, false], count: 4) == .init(text: "2 of 4 tuned", action: .restart))
         #expect(HeadstockPresentation.caption(mode: .chromatic, selectedNumber: nil, progress: [], count: 6) == .init(text: "Tap a string to hear its reference tone", action: nil))
@@ -158,6 +159,11 @@ struct HeadstockPresentationTests {
             }
         }
         #expect(!HeadstockPresentation.confirmed(reading: nil, target: target))
+        let three = TunerReading(at: 10, lastFreshAt: 10, frequency: 82.5, aim: .target(target, inTune: true),
+                                 cents: 3, displayCents: 3, freshness: .fresh, evidence: .measured)
+        #expect(HeadstockPresentation.confirmed(reading: three, target: target))
+        #expect(!HeadstockPresentation.confirmed(reading: three, target: target, precision: true),
+                "The headstock must not go green while the fine dial is amber")
     }
 
     @Test func toneRowOnlyOffersLockedOrGuidedString() {
@@ -167,6 +173,6 @@ struct HeadstockPresentationTests {
         #expect(HeadstockPresentation.toneIndex(mode: .guided, selectedIndex: 3, count: 4) == 3)
         #expect(HeadstockPresentation.toneIndex(mode: .guided, selectedIndex: 4, count: 4) == nil)
         #expect(HeadstockPresentation.toneLabel(note: "E2", playing: false) == "Play E2 reference tone")
-        #expect(HeadstockPresentation.toneLabel(note: "E2", playing: true) == "Playing E2…")
+        #expect(HeadstockPresentation.toneLabel(note: "E2", playing: true) == "Stop E2 tone")
     }
 }

@@ -160,6 +160,7 @@ struct TunerChromePresentationTests {
             let problem = TunerPresentation.microphoneProblem(status: status)
             #expect(problem != nil)
             #expect(problem?.opensSettings == (status == .denied))
+            #expect(problem?.canRetry == (status != .denied))
             #expect(problem?.explanation.contains("Reference tones still work") == true)
             if status != .denied {
                 #expect(problem?.title == status.displayTitle)
@@ -201,7 +202,7 @@ struct TunerChromePresentationTests {
                         let strings = UIHostingController(rootView: HeadstockSelectorView(
                             targets: resolved.targets, selectedIndex: 0, mode: mode,
                             guidedProgress: Array(repeating: false, count: resolved.targets.count), activeToneIndex: playing ? 0 : nil,
-                            isConfirmed: false, onToggleLock: { _ in }, onUnlock: {}, onPlayTone: { _ in }, onResetGuided: {})
+                            isConfirmed: false, onToggleLock: { _ in }, onUnlock: {}, onSelectGuided: { _ in }, onPlayTone: { _ in }, onResetGuided: {})
                             .environment(\.dynamicTypeSize, textSize).fixedSize(horizontal: false, vertical: true))
                         for (width, height) in [(375.0, 555.0), (390, 664), (440, 768)] {
                             let heroHeight = hero.sizeThatFits(in: CGSize(width: width, height: 2000)).height
@@ -374,6 +375,34 @@ struct TunerChromePresentationTests {
     @MainActor
     private func containsScrollView(_ view: UIView) -> Bool {
         view is UIScrollView || view.subviews.contains(where: containsScrollView)
+    }
+
+    @Test func artworkGrowsOnlyWhereThereIsAnIPadsWidth() {
+        #expect(TunerPresentation.dialScale(width: 408, height: 900) == 1)
+        #expect(TunerPresentation.dialScale(width: 802, height: 900) == 1.6)
+        #expect(TunerPresentation.headstockScale(width: 802, height: 300) == 1.25)
+        for (width, height) in [(744.0, 980.0), (834, 1050), (1210, 700), (1376, 900)] {
+            let sizing = TunerPresentation.screenSizing(availableHeight: height, availableWidth: width,
+                heroChromeHeight: 130, stringsChromeHeight: 100)
+            #expect(sizing.dialHeight >= 200)
+            #expect(sizing.heroHeight + sizing.stringsHeight <= height + 0.001)
+        }
+    }
+
+    @Test func calibrationIsNoticedOnlyWhenItIsNotStandard() {
+        #expect(TunerPresentation.calibrationNotice(a4: 440) == nil)
+        #expect(TunerPresentation.calibrationNotice(a4: 432) == "A4 432")
+    }
+
+    @Test func voiceOverHearsEachGuidedStringCompleted() {
+        let targets = Tuning.resolve(instrument: .ukulele, tuningId: "high-g", customMidi: [], mode: .guided, a4: 440).targets
+        func message(_ old: [Bool], _ new: [Bool], _ next: Int) -> String? {
+            TunerPresentation.guidedAnnouncement(from: old, to: new, targets: targets, nextIndex: next)
+        }
+        #expect(message([false, false, false, false], [true, false, false, false], 1) == "String 4 tuned. Next, string 3, C4")
+        #expect(message([true, true, true, false], [true, true, true, true], 3) == "All strings tuned")
+        #expect(message([true, false, false, false], [false, false, false, false], 0) == nil)
+        #expect(message([], [true, false, false, false], 1) == nil)
     }
 
     @Test func dialFitsBothDimensions() {

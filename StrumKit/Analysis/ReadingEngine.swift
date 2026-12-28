@@ -184,6 +184,11 @@ final class ReadingEngine {
         guided.reset()
     }
 
+    /// Guides the player to the **String** they chose, keeping what is already complete.
+    func selectGuidedString(_ index: Int) {
+        guided.select(index)
+    }
+
     /// Tells the engine that audio was lost between the last push and the next one.
     ///
     /// Everything that assumed an unbroken stream starts again: the buffered audio, the

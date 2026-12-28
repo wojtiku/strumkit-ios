@@ -207,6 +207,8 @@ final class TunerViewModel {
     private func adoptResolutionAndClearDisplay() {
         session.adopt(resolved)
         currentReading = nil
+        // The last note heard belonged to the tuning the player has just left.
+        lastTone = nil
         syncGuidedStateFromSession()
     }
 
@@ -293,6 +295,16 @@ final class TunerViewModel {
         savePreferences()
     }
 
+    /// Moves the guided sequence to a **String** the player tapped: to skip one, or to
+    /// check one again.
+    func selectGuidedString(index: Int) {
+        guard config.mode == .guided, targets.indices.contains(index) else { return }
+        lifecycle.stopReferenceTone()
+        session.selectGuidedString(index)
+        currentReading = nil
+        syncGuidedStateFromSession()
+    }
+
     func resetGuidedSession() {
         session.resetGuidedSession()
         currentReading = nil
@@ -320,6 +332,7 @@ final class TunerViewModel {
         // see, so the held Reading is left to expire on its own schedule rather than
         // vanishing mid-adjustment.
         session.adopt(resolved)
+        syncGuidedStateFromSession()
         preferences.a4 = clamped
         savePreferences()
     }

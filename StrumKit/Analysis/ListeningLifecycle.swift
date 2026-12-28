@@ -93,7 +93,7 @@ final class ListeningLifecycle {
         }
         toneGeneration &+= 1
         activeToneStringIndex = stringIndex
-        pause(as: .paused)
+        pauseForTone()
         referenceTone.playString(frequency: frequency, stringIndex: stringIndex, instrument: instrument)
     }
 
@@ -106,7 +106,13 @@ final class ListeningLifecycle {
 
     private func toneStarted() {
         toneGeneration &+= 1
-        pause(as: .paused)
+        pauseForTone()
+    }
+
+    /// A tone silences the tuner, but it does not mend a microphone: a status that names a
+    /// problem goes on naming it while the tone plays.
+    private func pauseForTone() {
+        pause(as: status.guidanceError == nil ? .paused : status)
     }
 
     private func toneEnded() {

@@ -71,6 +71,16 @@ extension TunerPresentation {
                       selected: config.tuningId == Tuning.customTuningId)]
     }
 
+    /// What VoiceOver says when a guided **String** is completed, or `nil` if none was.
+    static func guidedAnnouncement(from old: [Bool], to new: [Bool], targets: [StringTarget], nextIndex: Int) -> String? {
+        guard old.count == new.count, new.count == targets.count,
+              let done = new.indices.first(where: { new[$0] && !old[$0] }) else { return nil }
+        if new.allSatisfy({ $0 }) { return "All strings tuned" }
+        let finished = "String \(targets[done].number) tuned."
+        guard targets.indices.contains(nextIndex) else { return finished }
+        return finished + " Next, string \(targets[nextIndex].number), \(targets[nextIndex].note)"
+    }
+
     static func selectedMode(_ mode: TunerMode) -> TunerMode {
         mode == .manual ? .auto : mode
     }
@@ -80,6 +90,8 @@ extension TunerPresentation {
         let title: String
         let explanation: String
         let opensSettings: Bool
+        /// Whether trying again could help. Denied permission cannot be retried from here.
+        var canRetry: Bool { !opensSettings }
     }
 
     static func microphoneProblem(status: EngineStatus) -> MicrophoneProblem? {
@@ -88,7 +100,7 @@ extension TunerPresentation {
             title: status == .denied ? "Microphone access is off" : status.displayTitle,
             explanation: status == .denied
                 ? "StrumKit needs the microphone to hear your instrument. Reference tones still work without it."
-                : explanation + " Reference tones still work without it.",
+                : explanation + " Reference tones still work.",
             opensSettings: status == .denied)
     }
 
@@ -105,7 +117,7 @@ extension TunerPresentation {
                              showsProblem: Bool = false, stringCount: Int = 6) -> ScreenSizing {
         let artworkHeight = showsProblem ? 240.0 : 440.0
         let remaining = max(0, availableHeight - heroChromeHeight - stringsChromeHeight)
-        let scale = max(0, min(1, (availableWidth - 32) / 358, remaining / artworkHeight))
+        let scale = max(0, min(artworkLimit(width: availableWidth - 32), (availableWidth - 32) / 358, remaining / artworkHeight))
         let dialHeight = showsProblem ? 0 : 200 * scale
         let minimumHeadstockHeight = HeadstockPresentation.minimumHeight(count: stringCount)
         let headstockHeight = max(minimumHeadstockHeight, min(remaining, max(160, 240 * scale)))
@@ -117,8 +129,20 @@ extension TunerPresentation {
                             heroSpace: max(heroHeight, availableHeight - stringsHeight))
     }
 
+    /// How far the dial and headstock may grow past their phone size. An iPad is read from a
+    /// music stand, and phone-sized artwork is lost on it.
+    static func artworkLimit(width: Double) -> Double {
+        width >= 560 ? 1.6 : 1
+    }
+
+    /// Shown beside Settings when **Calibration** is not the usual 440 Hz: it moves every
+    /// **Target**, so it must not be possible to forget it is on.
+    static func calibrationNotice(a4: Double) -> String? {
+        a4 == TunerConstants.defaultA4Hz ? nil : "A4 \(Int(a4))"
+    }
+
     static func dialScale(width: Double, height: Double) -> Double {
-        max(0, min(1, width / 358, height / 200))
+        max(0, min(artworkLimit(width: width), width / 358, height / 200))
     }
 
     enum DirectionLabelMode: Equatable { case full, symbols, hidden }
@@ -177,7 +201,7 @@ extension TunerPresentation {
     }
 
     static func headstockScale(width: Double, height: Double) -> Double {
-        max(0, min(1, width / 358, height / 240))
+        max(0, min(artworkLimit(width: width), width / 358, height / 240))
     }
 
     static func neckLength(nutY: Double, modeSwitchTop: Double) -> Double {

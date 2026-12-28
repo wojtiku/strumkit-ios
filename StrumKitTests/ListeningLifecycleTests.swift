@@ -91,6 +91,16 @@ struct ListeningLifecycleTests {
         #expect(rig.source.isStarted)
     }
 
+    @Test("A tone does not hide a microphone problem")
+    func toneKeepsTheProblemOnDisplay() async {
+        let rig = makeRig(source: ScriptedMicrophone(permissionStatus: .denied))
+        await rig.lifecycle.start()
+        rig.lifecycle.toggleReferenceTone(stringIndex: 0, frequency: 82.41, instrument: .guitar)
+        await settled()
+        #expect(rig.lifecycle.status == .denied)
+        #expect(rig.lifecycle.activeToneStringIndex == 0)
+    }
+
     @Test("Toggling the sounding String's tone stops it")
     func togglingTheSameToneStopsIt() async {
         let rig = makeRig()

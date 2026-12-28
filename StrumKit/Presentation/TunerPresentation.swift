@@ -82,28 +82,51 @@ enum TunerPresentation: Sendable {
     static func dial(
         reading: TunerReading?, lastTone: ToneMemory?, feedback: SignalFeedbackState,
         precision: Bool, selectedTarget: StringTarget?, mode: TunerMode,
-        holdFade: Double, readoutCents: Double?
+        holdFade: Double, readoutCents: Double?,
+        tuned: Set<StringTarget> = [], allTuned: Bool = false,
+        playingTone: StringTarget? = nil, status: EngineStatus = .listening
     ) -> Dial {
-        let tolerance = precision ? 2.0 : 5.0
+        // The tuner does not listen while it plays, so nothing else can be true at once.
+        let reading = playingTone == nil ? reading : nil
+        let tolerance = tolerance(precision: precision)
         let aimed = mode != .chromatic
-        let near = reading.map { abs($0.displayCents) <= tolerance } ?? false
+        let near = reading.map { isNear($0, precision: precision) } ?? false
+        let elsewhere = mode == .guided && !allTuned
+            && isElsewhere(reading, near: near, selectedTarget: selectedTarget, tuned: tuned)
+        // The fine zone is stricter than the verdict, and a dial must not contradict itself.
         let confirmed = reading?.inTune == true && reading?.freshness == .fresh
-            && reading?.evidence == .measured
-        let state: DialColor = reading?.aim.target != nil ? (near ? .inTune : .offPitch) : .label
+            && reading?.evidence == .measured && (near || !precision) && !elsewhere
+        let state: DialColor = reading?.aim.target == nil || elsewhere ? .label
+            : near || confirmed ? .inTune : .offPitch
+        // Naming a String to lock onto is not hearing it: nothing to remember once unlocked.
+        let lastTone = lastTone?.source == .target ? nil : lastTone
         // A held reading fades from where it was. It is always backed by Sustained
         // evidence too, and dropping it to that opacity at once made the dial blink.
         let opacity = reading?.freshness == .held ? holdFade
             : reading?.evidence == .sustained ? sustainedOpacity : 1
-        let note = PitchMath.splitNoteName(reading?.note ?? lastTone?.note ?? selectedTarget?.note ?? "–")
-        var guidance = "Play one string and let it ring"
+        let note = PitchMath.splitNoteName(playingTone?.note ?? reading?.note
+            ?? selectedTarget?.note ?? lastTone?.note ?? "–")
+        var guidance = selectedTarget.map { "Play string \($0.number)" } ?? "Play one string and let it ring"
         var icon: String?
         var guideColor: DialColor = .secondary
         var centsText = " "
         var hzText = frequencyLine(for: reading, selectedTarget: selectedTarget, mode: mode)
-        if let reading {
-            let cents = readoutCents ?? reading.displayCents
-            let sign = cents > 0 ? "+" : cents < 0 ? "−" : ""
-            centsText = sign + String(format: precision ? "%.1f" : "%.0f", abs(cents)) + " cents"
+        if let playingTone {
+            guidance = "Listen, then match it"
+            centsText = "Reference tone"
+            hzText = formatHz(playingTone.frequency)
+        } else if status == .requesting {
+            guidance = "Waiting for the microphone"
+            hzText = "StrumKit listens to your strings to tune them"
+        } else if let reading, let selectedTarget, elsewhere {
+            // Either the wrong String, or the right one a long way off. Cents from some
+            // other String would be advice about the wrong peg.
+            guideColor = .label
+            guidance = "Aim for \(selectedTarget.note)"
+            centsText = "Heard \(reading.note)"
+            hzText = "Heard \(formatHz(reading.frequency)) · Target \(formatHz(selectedTarget.frequency))"
+        } else if let reading {
+            centsText = centsLabel(readoutCents ?? reading.displayCents, precision: precision)
             guideColor = .label
             if reading.freshness == .held || reading.evidence == .sustained {
                 guidance = guidanceText(for: reading, feedback: feedback)
@@ -120,13 +143,14 @@ enum TunerPresentation: Sendable {
                 guidance = reading.displayCents < 0 ? "Tune up" : "Tune down"
                 icon = reading.displayCents < 0 ? "arrow.up" : "arrow.down"
             }
-        } else if let lastTone {
-            switch lastTone.source {
-            case .reference: centsText = "Reference tone"
-            case .target: centsText = "Target tone"
-            case .detected: centsText = "Last note"
-            }
-            hzText = "\(lastTone.note) · \(formatHz(lastTone.frequency)) · \(hzText)"
+        } else if allTuned {
+            guidance = "All strings tuned"
+            icon = "checkmark"
+            guideColor = .inTune
+            hzText = "Tap a string to check it again"
+        } else if selectedTarget == nil, let lastTone {
+            centsText = lastTone.source == .detected ? "Last note" : "Reference tone"
+            hzText = formatHz(lastTone.frequency)
         }
         let ticks = (precision ? Array(stride(from: -20, through: 20, by: 2)) : standardTicks).map { cents in
             DialTick(cents: cents, angle: dialAngle(cents: Double(cents), precision: precision),
@@ -135,14 +159,36 @@ enum TunerPresentation: Sendable {
                         ? (confirmed ? .inTune : .inTuneDim) : .tick)
         }
         return Dial(noteName: note.name, octave: note.octave, stateColor: state,
-                    noteColor: reading == nil ? .tertiary : state, guidanceColor: guideColor,
+                    noteColor: playingTone != nil ? .label : reading == nil ? .tertiary : state, guidanceColor: guideColor,
                     guidance: guidance, icon: icon, centsText: centsText, hzText: hzText,
                     ticks: ticks, needleAngle: dialAngle(cents: reading?.displayCents ?? 0, precision: precision),
-                    needleVisible: reading != nil, opacity: opacity)
+                    needleVisible: reading != nil && !elsewhere, opacity: opacity)
+    }
+
+    static func tolerance(precision: Bool) -> Double { precision ? 2 : 5 }
+
+    static func isNear(_ reading: TunerReading, precision: Bool) -> Bool {
+        abs(reading.displayCents) <= tolerance(precision: precision)
+    }
+
+    /// Whether a guided **Reading** is about some other **String** than the one being asked
+    /// for. One just completed may go on ringing in tune; that is still good news, not a
+    /// mistake.
+    private static func isElsewhere(_ reading: TunerReading?, near: Bool, selectedTarget: StringTarget?,
+                                    tuned: Set<StringTarget>) -> Bool {
+        guard let heard = reading?.aim.target, let selectedTarget, heard != selectedTarget else { return false }
+        return !(near && tuned.contains(heard))
+    }
+
+    private static func centsLabel(_ cents: Double, precision: Bool) -> String {
+        let amount = String(format: precision ? "%.1f" : "%.0f", abs(cents))
+        // Judged as printed: a fifth of a cent prints as 0, and 0 has no direction.
+        let sign = Double(amount) == 0 ? "" : cents > 0 ? "+" : "−"
+        return sign + amount + (amount == "1" ? " cent" : " cents")
     }
 
     private static let standardTicks: [Int] = {
-        let sharp = [5, 10, 15, 20, 30, 40, 50, 100, 150, 200]
+        let sharp = [5, 10, 15, 20, 30, 40, 50, 75, 100, 150, 200]
         return sharp.reversed().map { -$0 } + [0] + sharp
     }()
 

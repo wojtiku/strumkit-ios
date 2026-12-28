@@ -28,7 +28,17 @@ final class TunerAnalysisSession: @unchecked Sendable {
         case audio(samples: [Float], sampleRate: Double, hostEnd: TimeInterval?, generation: UInt64, enqueuedAt: TimeInterval)
         case configure(ReadingEngine.Configuration, preservingGuidedProgress: Bool)
         case restartGuidedSequence
+        case selectGuidedString(Int)
         case discontinuity
+
+        /// Whether this changes the guided sequence, and so must survive a new stream.
+        var isGuidance: Bool {
+            switch self {
+            case .restartGuidedSequence, .selectGuidedString: true
+            case .configure(_, let preservingGuidedProgress): !preservingGuidedProgress
+            case .audio, .discontinuity: false
+            }
+        }
     }
 
     // MARK: - State behind the lock
@@ -114,17 +124,26 @@ final class TunerAnalysisSession: @unchecked Sendable {
     // MARK: - Lifecycle and configuration
 
     /// Begins a fresh stream under a configuration. Anything in flight is invalidated.
+    ///
+    /// Capture restarts whenever a reference tone ends or the app comes back to the front,
+    /// so guided progress carries over as long as the **Targets** are the same ones.
     func start(config: TunerConfig, targets: [StringTarget]) {
         lock.lock()
         activeGeneration &+= 1
         activeStream &+= 1
+        let keepsProgress = targets == currentTargets
         currentConfig = config
         currentTargets = targets
-        _guidedProgress = Array(repeating: false, count: targets.count)
-        _guidedTargetIndex = 0
+        if !keepsProgress {
+            _guidedProgress = Array(repeating: false, count: targets.count)
+            _guidedTargetIndex = 0
+        }
+        // A choice or a restart the worker has not reached yet still has to reach it.
+        let pendingGuidance = keepsProgress ? mailbox.filter(\.isGuidance) : []
         mailbox.removeAll()
         queuedSamples = 0
-        mailbox.append(.configure(ReadingEngine.Configuration(config: config, targets: targets), preservingGuidedProgress: false))
+        mailbox.append(contentsOf: pendingGuidance)
+        mailbox.append(.configure(ReadingEngine.Configuration(config: config, targets: targets), preservingGuidedProgress: keepsProgress))
         mailbox.append(.discontinuity)
         scheduleWorkerLocked()
         lock.unlock()
@@ -199,6 +218,18 @@ final class TunerAnalysisSession: @unchecked Sendable {
         mailbox.append(.restartGuidedSequence)
         scheduleWorkerLocked()
         lock.unlock()
+    }
+
+    /// Guides the player to the **String** they chose. Results already in flight name the
+    /// old one, so they are invalidated.
+    func selectGuidedString(_ index: Int) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard currentTargets.indices.contains(index) else { return }
+        activeGeneration &+= 1
+        _guidedTargetIndex = index
+        mailbox.append(.selectGuidedString(index))
+        scheduleWorkerLocked()
     }
 
     // MARK: - Microphone ownership
@@ -320,6 +351,8 @@ final class TunerAnalysisSession: @unchecked Sendable {
                 engine.configure(configuration, preservingGuidedProgress: preservingGuidedProgress)
             case .restartGuidedSequence:
                 engine.restartGuidedSequence()
+            case .selectGuidedString(let index):
+                engine.selectGuidedString(index)
             case .discontinuity:
                 engine.discontinuity()
             case .audio(let samples, let sampleRate, let hostEnd, let generation, let enqueuedAt):

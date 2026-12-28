@@ -37,8 +37,11 @@ enum HeadstockPresentation {
                         centerY: count == 6 ? 36 + Double(row) * 72 : 72 + Double(row) * 88)
     }
 
-    static func confirmed(reading: TunerReading?, target: StringTarget?) -> Bool {
+    /// `precision` narrows the verdict to the fine green zone, so that the headstock never
+    /// says in tune while the dial does not.
+    static func confirmed(reading: TunerReading?, target: StringTarget?, precision: Bool = false) -> Bool {
         guard let reading, let target, case .target(let measuredTarget, let inTune) = reading.aim else { return false }
+        if precision && !TunerPresentation.isNear(reading, precision: true) { return false }
         return measuredTarget == target && inTune && reading.freshness == .fresh && reading.evidence == .measured
     }
 
@@ -50,7 +53,7 @@ enum HeadstockPresentation {
 
     static func caption(mode: TunerMode, selectedNumber: Int?, progress: [Bool], count: Int) -> Caption {
         switch mode {
-        case .auto: Caption(text: "", action: nil)
+        case .auto: Caption(text: "Tap a string to lock onto it", action: nil)
         case .manual: Caption(text: selectedNumber.map { "Locked on string \($0)" } ?? "", action: selectedNumber == nil ? nil : .unlock)
         case .guided: Caption(text: "\(progress.prefix(count).filter { $0 }.count) of \(count) tuned", action: .restart)
         case .chromatic: Caption(text: "Tap a string to hear its reference tone", action: nil)
@@ -66,7 +69,7 @@ enum HeadstockPresentation {
         let accessibilityHint: String
     }
 
-    enum TapAction: Equatable { case toggleLock, playTone, none }
+    enum TapAction: Equatable { case toggleLock, selectGuided, playTone }
 
     static func stringState(mode: TunerMode, index: Int, selectedIndex: Int?, target: StringTarget, completed: Bool) -> StringState {
         let selected = mode != .chromatic && selectedIndex == index
@@ -82,8 +85,8 @@ enum HeadstockPresentation {
             tapAction = .toggleLock
             hint = selected ? "Unlock this string and return to Auto" : "Lock tuning to this string"
         case .guided:
-            tapAction = .none
-            hint = "Guided targets advance automatically. Tapping a string does nothing."
+            tapAction = .selectGuided
+            hint = selected ? "This is the string to tune now" : "Tune this string next"
         case .chromatic:
             tapAction = .playTone
             hint = "Play or stop this string’s reference tone"
@@ -108,6 +111,6 @@ enum HeadstockPresentation {
     }
 
     static func toneLabel(note: String, playing: Bool) -> String {
-        playing ? "Playing \(note)…" : "Play \(note) reference tone"
+        playing ? "Stop \(note) tone" : "Play \(note) reference tone"
     }
 }

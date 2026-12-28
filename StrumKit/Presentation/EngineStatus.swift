@@ -24,10 +24,10 @@ enum EngineStatus: String, Sendable {
     var guidanceError: String? {
         switch self {
         case .denied: "Allow microphone access in iOS Settings to enable tuning. You can still use reference tones."
-        case .missing: "Connect a microphone or choose another input."
-        case .busy: "Close other audio apps to allow tuning."
-        case .interrupted: "Listening was interrupted. Bring the app to the foreground to reconnect."
-        case .failed: "Audio processing stopped. Return to the app to retry."
+        case .missing: "Connect a microphone or choose another input, then try again."
+        case .busy: "Close other apps that are using it, then try again."
+        case .interrupted: "Another app or a call is using the microphone. Try again when it has finished."
+        case .failed: "Something went wrong while listening. Try again to restart it."
         default: nil
         }
     }

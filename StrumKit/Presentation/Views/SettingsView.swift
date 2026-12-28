@@ -35,7 +35,7 @@ struct SettingsView: View {
                                 .frame(maxWidth: .infinity, minHeight: 52)
                                 .padding(.vertical, 4)
                                 .foregroundStyle(selected ? TunerTheme.background : TunerTheme.label)
-                                .background(selected ? TunerTheme.label : TunerTheme.surfaceElevated,
+                                .background(selected ? TunerTheme.label : TunerTheme.tick,
                                             in: RoundedRectangle(cornerRadius: 12))
                                 .contentShape(Rectangle())
                             }
@@ -48,6 +48,7 @@ struct SettingsView: View {
                     Text("Calibration")
                 } footer: {
                     Text("Sets the pitch of A4. Every string target and reference tone follows it.")
+                        .foregroundStyle(TunerTheme.secondaryLabel)
                 }
 
                 Section {
@@ -63,7 +64,8 @@ struct SettingsView: View {
                 } header: {
                     Text("In-tune tolerance")
                 } footer: {
-                    Text("Fine narrows the green zone on the dial and shows tenths of a cent. Good for intonation work, slower for a quick tune-up.")
+                    Text("Fine narrows the green zone on the dial and shows tenths of a cent. Good for intonation work, slower for a quick tune-up. Guided still moves on at ±5¢.")
+                        .foregroundStyle(TunerTheme.secondaryLabel)
                 }
 
                 Section {
@@ -74,6 +76,7 @@ struct SettingsView: View {
                     }
                 } footer: {
                     Text("Audio stays on your device. Nothing is recorded or uploaded.")
+                        .foregroundStyle(TunerTheme.secondaryLabel)
                 }
             }
             .scrollContentBackground(.hidden)

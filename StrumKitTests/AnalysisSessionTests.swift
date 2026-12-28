@@ -342,6 +342,34 @@ struct AnalysisSessionTests {
         #expect(after.allSatisfy { $0.guidedProgress == [false, false, false, false] })
     }
 
+    @Test("Restarting capture on the same Tuning keeps the player's completed Strings")
+    func restartKeepsGuidedProgress() {
+        let session = Self.makeSession(mode: .guided)
+        let g4 = PitchMath.midiFrequency(67)
+        _ = session.processSync(Self.tone(g4, seconds: 1.5), sampleRate: Self.rate)
+        #expect(session.guidedProgress == [true, false, false, false])
+
+        // What a reference tone, or a glance at Control Center, does.
+        session.stop()
+        let same = Self.ukulele(mode: .guided)
+        session.start(config: same.config, targets: same.targets)
+        #expect(session.guidedProgress == [true, false, false, false])
+        session.waitUntilIdle()
+        let after = session.processSync(Self.tone(g4, seconds: 0.5), sampleRate: Self.rate)
+        #expect(!after.isEmpty)
+        #expect(after.allSatisfy { $0.guidedProgress == [true, false, false, false] && $0.guidedTargetIndex == 1 })
+
+        session.selectGuidedString(3)
+        #expect(session.guidedTargetIndex == 3)
+        session.start(config: same.config, targets: same.targets)
+        session.waitUntilIdle()
+        #expect(session.processSync(Self.tone(g4, seconds: 0.5), sampleRate: Self.rate).allSatisfy { $0.guidedTargetIndex == 3 })
+
+        let other = Tuning.resolve(instrument: .ukulele, tuningId: "low-g", customMidi: [], mode: .guided, a4: 440)
+        session.start(config: other.config, targets: other.targets)
+        #expect(session.guidedProgress == [false, false, false, false])
+    }
+
     @Test("Audio capture zero-channel input throws noInputChannelsAvailable error")
     func testZeroChannelsThrowsError() {
         let error = AudioCaptureError.noInputChannelsAvailable

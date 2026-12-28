@@ -98,6 +98,18 @@ struct ReadingEngineTests {
         #expect(engine.guidedTargetIndex == 1)
     }
 
+    @Test("The player can skip to a String, and the sequence comes back for the one skipped")
+    func guidedStringCanBeChosen() {
+        let engine = ReadingEngine(configuration: Self.ukulele(mode: .guided))
+        engine.selectGuidedString(3)
+        let hops = Self.push(Self.tone(Self.a4, seconds: 1.5), into: engine, chunk: 1024)
+        #expect(hops.contains { $0.completedString == 3 })
+        #expect(engine.guidedProgress == [false, false, false, true])
+        #expect(engine.guidedTargetIndex == 0)
+        engine.selectGuidedString(9)
+        #expect(engine.guidedTargetIndex == 0)
+    }
+
     @Test("Outside guided mode nothing is completed")
     func autoModeCompletesNothing() {
         let engine = ReadingEngine(configuration: Self.ukulele(mode: .auto))

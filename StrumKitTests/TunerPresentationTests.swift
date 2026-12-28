@@ -359,10 +359,71 @@ struct TunerPresentationTests {
         }
     }
 
+    private static let d3 = StringTarget(note: "D3", midi: 50, frequency: 146.83, number: 4)
+
+    private func guidedDial(_ reading: TunerReading?, tuned: Set<StringTarget> = [], allTuned: Bool = false,
+                            playingTone: StringTarget? = nil, status: EngineStatus = .listening) -> TunerPresentation.Dial {
+        TunerPresentation.dial(reading: reading, lastTone: ToneMemory(note: "A4", frequency: 440, source: .detected),
+            feedback: .ready, precision: false, selectedTarget: Self.d3, mode: .guided, holdFade: 1, readoutCents: nil,
+            tuned: tuned, allTuned: allTuned, playingTone: playingTone, status: status)
+    }
+
+    @Test("Guided asks for its own String, and gives no advice measured from another one")
+    func guidedAimsAtItsString() {
+        let idle = guidedDial(nil)
+        #expect(idle.noteName == "D", "Not the last note heard")
+        #expect(idle.guidance == "Play string 4")
+
+        let elsewhere = guidedDial(makeReading(cents: -20, inTune: false))
+        #expect(elsewhere.guidance == "Aim for D3")
+        #expect(elsewhere.centsText == "Heard A4")
+        #expect(elsewhere.icon == nil)
+        #expect(elsewhere.stateColor == .label)
+        #expect(!elsewhere.needleVisible)
+        #expect(guidedDial(makeReading()).guidance == "Aim for D3")
+
+        // The String just completed goes on ringing in tune after the sequence moves on.
+        let ringing = guidedDial(makeReading(), tuned: [Self.a4Target])
+        #expect(ringing.guidance == "In tune")
+        #expect(ringing.stateColor == .inTune)
+    }
+
+    @Test("Finishing the guided sequence is said out loud")
+    func guidedCompletion() {
+        let done = guidedDial(nil, tuned: [Self.a4Target, Self.d3], allTuned: true)
+        #expect(done.guidance == "All strings tuned")
+        #expect(done.icon == "checkmark")
+        #expect(done.guidanceColor == .inTune)
+    }
+
+    @Test("The dial never asks for a string while the tuner is not listening")
+    func dialWhileNotListening() {
+        let tone = guidedDial(makeReading(), playingTone: Self.d3, status: .paused)
+        #expect(tone.noteName == "D")
+        #expect(tone.guidance == "Listen, then match it")
+        #expect(!tone.needleVisible)
+        #expect(guidedDial(nil, status: .requesting).guidance == "Waiting for the microphone")
+    }
+
+    @Test("The fine zone and the in-tune verdict cannot contradict each other")
+    func fineVerdict() {
+        let fine = dial(makeReading(cents: 3), precision: true)
+        #expect(fine.guidance == "Tune down")
+        #expect(fine.stateColor == .offPitch)
+        #expect(dial(makeReading(cents: 1), precision: true).guidance == "In tune")
+    }
+
+    @Test("Cents read as they are printed")
+    func centsWording() {
+        #expect(dial(makeReading(cents: 1)).centsText == "+1 cent")
+        #expect(dial(makeReading(cents: -0.2)).centsText == "0 cents")
+        #expect(dial(makeReading(cents: -7)).centsText == "−7 cents")
+    }
+
     @Test("Dial geometry and tolerance zones follow standard and fine tolerances")
     func dialGeometry() {
         let standard = dial()
-        #expect(standard.ticks.count == 21)
+        #expect(standard.ticks.count == 23)
         #expect(abs(standard.ticks.first!.angle + 78) < 1e-9)
         #expect(abs(standard.ticks.last!.angle - 78) < 1e-9)
         #expect(standard.ticks.filter { $0.color == .inTuneDim }.map(\.cents) == [-5, 0, 5])

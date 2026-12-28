@@ -110,6 +110,12 @@ public final class FaithfulGuidedSequence: @unchecked Sendable {
         self.currentTargetIndex = 0
     }
 
+    /// Makes the player's choice the **String** being guided. What is already complete stays so.
+    func select(_ index: Int) {
+        guard progress.indices.contains(index) else { return }
+        currentTargetIndex = index
+    }
+
     /// Evaluates a tracked reading against the completion gate for the **String**
     /// currently being guided.
     @discardableResult
@@ -136,8 +142,10 @@ public final class FaithfulGuidedSequence: @unchecked Sendable {
         }
 
         progress[reading.index] = true
-        if currentTargetIndex + 1 < targetCount {
-            currentTargetIndex += 1
+        // The next String still to do, coming back round for any the player skipped.
+        let following = (1..<targetCount).map { (currentTargetIndex + $0) % targetCount }
+        if let next = following.first(where: { !progress[$0] }) {
+            currentTargetIndex = next
         }
         return true
     }

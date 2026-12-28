@@ -8,9 +8,12 @@ struct TunerDialView: View {
     var dialHeight: CGFloat = 200
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @ScaledMetric(relativeTo: .caption) private var directionFontSize = 12.0
     @ScaledMetric(relativeTo: .footnote) private var frequencyFontSize = 13.0
-    @ScaledMetric(relativeTo: .title2) private var guidanceFontSize = 22.0
+    @ScaledMetric(relativeTo: .title2) private var phoneGuidanceFontSize = 26.0
+    /// Larger beside an iPad's larger dial, which is read from further away.
+    private var guidanceFontSize: Double { phoneGuidanceFontSize * (horizontalSizeClass == .regular ? 1.3 : 1) }
 
     var body: some View {
         TunerArtworkLayout(artworkIndex: 0, artworkHeight: dialHeight, spacing: 10) {
@@ -36,7 +39,8 @@ struct TunerDialView: View {
                     HStack(alignment: .top, spacing: 2) {
                         Text(dial.noteName)
                             .font(.system(size: 104, weight: .bold, design: .rounded))
-                            .tracking(-2)
+                            // The dash has no neighbour to be tightened against, and is clipped by it.
+                            .tracking(dial.noteName == "–" ? 0 : -2)
                         Text(dial.octave)
                             .font(.system(size: 34, weight: .bold, design: .rounded))
                             .padding(.top, 12)
@@ -61,7 +65,7 @@ struct TunerDialView: View {
             if dynamicTypeSize.isAccessibilitySize { directionLabels(mode: .full) }
 
             Text(dial.centsText)
-                .font(.body.weight(.medium).monospacedDigit())
+                .font(.title3.weight(.medium).monospacedDigit())
                 .foregroundStyle(TunerTheme.secondaryLabel)
                 .opacity(dial.opacity)
             HStack(spacing: 8) {
@@ -87,6 +91,7 @@ struct TunerDialView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Tuner dial")
         .accessibilityValue(dial.accessibilityValue)
+        .accessibilityAddTraits(.updatesFrequently)
     }
 
     private func directionLabelMode(scale: Double) -> TunerPresentation.DirectionLabelMode {

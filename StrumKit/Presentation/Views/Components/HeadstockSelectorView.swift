@@ -11,6 +11,7 @@ struct HeadstockSelectorView: View {
     let isConfirmed: Bool
     let onToggleLock: (Int) -> Void
     let onUnlock: () -> Void
+    let onSelectGuided: (Int) -> Void
     let onPlayTone: (Int) -> Void
     let onResetGuided: () -> Void
     var headstockHeight: CGFloat = 240
@@ -74,7 +75,7 @@ struct HeadstockSelectorView: View {
                 if let index = HeadstockPresentation.toneIndex(mode: mode, selectedIndex: selectedIndex, count: targets.count) {
                     Button { onPlayTone(index) } label: {
                         Label(HeadstockPresentation.toneLabel(note: targets[index].note, playing: activeToneIndex == index),
-                              systemImage: activeToneIndex == index ? "speaker.wave.3.fill" : "speaker.wave.2")
+                              systemImage: activeToneIndex == index ? "stop.fill" : "speaker.wave.2")
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                             .minimumScaleFactor(0.6)
@@ -102,7 +103,7 @@ struct HeadstockSelectorView: View {
             switch state.tapAction {
             case .toggleLock: onToggleLock(index)
             case .playTone: onPlayTone(index)
-            case .none: break
+            case .selectGuided: onSelectGuided(index)
             }
         } label: {
             if dynamicTypeSize.isAccessibilitySize {
@@ -121,9 +122,9 @@ struct HeadstockSelectorView: View {
                 .contentShape(Rectangle())
             } else {
                 HStack(spacing: layout.spacing) {
-                    if left && layout.showsNumbers { stringNumber(target.number, width: layout.numberWidth) }
+                    if left && layout.showsNumbers { stringNumber(target.number, layout: layout) }
                     Text(state.noteName)
-                        .font(.system(.title3, design: .rounded, weight: .bold))
+                        .font(.system(layout.scale > 1.2 ? .title : .title3, design: .rounded, weight: .bold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .foregroundStyle(selected ? TunerTheme.background : TunerTheme.label)
@@ -140,7 +141,7 @@ struct HeadstockSelectorView: View {
                                     .offset(x: layout.badgeOffset, y: -layout.badgeOffset)
                             }
                         }
-                    if !left && layout.showsNumbers { stringNumber(target.number, width: layout.numberWidth) }
+                    if !left && layout.showsNumbers { stringNumber(target.number, layout: layout) }
                 }
                 .frame(width: layout.width, height: layout.height)
                 .contentShape(Rectangle())
@@ -148,12 +149,13 @@ struct HeadstockSelectorView: View {
         }
         .accessibilityLabel(state.accessibilityLabel)
         .accessibilityHint(state.accessibilityHint)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
         .accessibilityValue(activeToneIndex == index ? "Reference tone playing" : "")
     }
 
-    private func stringNumber(_ number: Int, width: Double) -> some View {
-        Text("\(number)").font(.caption.weight(.medium))
+    private func stringNumber(_ number: Int, layout: HeadstockPresentation.StringLayout) -> some View {
+        Text("\(number)").font((layout.scale > 1.2 ? Font.body : .caption).weight(.medium))
             .lineLimit(1)
-            .foregroundStyle(TunerTheme.secondaryLabel).frame(width: width)
+            .foregroundStyle(TunerTheme.secondaryLabel).frame(width: layout.numberWidth)
     }
 }

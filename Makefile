@@ -32,7 +32,7 @@ RED    := \033[31m
 RESET  := \033[0m
 BOLD   := \033[1m
 
-.PHONY: help open run build test bench clean project xcode logs screenshot stop
+.PHONY: help open run build test bench clean project xcode logs screenshot stop icon
 
 # Default target: display help
 help:
@@ -45,6 +45,7 @@ help:
 	@echo -e "  $(GREEN)make bench$(RESET)      Compare the tuner with the web tuner on the same audio (SEED=n)"
 	@echo -e "  $(GREEN)make clean$(RESET)      Remove DerivedData and build artifacts"
 	@echo -e "  $(GREEN)make project$(RESET)    Regenerate StrumKit.xcodeproj using XcodeGen"
+	@echo -e "  $(GREEN)make icon$(RESET)       Redraw the app icon"
 	@echo -e "  $(GREEN)make xcode$(RESET)      Open the project in Xcode GUI"
 	@echo -e "  $(GREEN)make logs$(RESET)       Stream live console logs from the app"
 	@echo -e "  $(GREEN)make screenshot$(RESET) Save simulator screenshot to ./screenshot.png"
@@ -121,6 +122,10 @@ project:
 	@echo -e "$(BOLD)$(CYAN)Regenerating Xcode project with XcodeGen...$(RESET)"
 	@xcodegen generate
 	@echo -e "$(BOLD)$(GREEN)✓ $(PROJECT_NAME).xcodeproj updated.$(RESET)"
+
+# Redraw the app icon into the asset catalog
+icon:
+	@swift Tools/app-icon/draw.swift StrumKit/Resources/Assets.xcassets/AppIcon.appiconset
 
 # Open in Xcode IDE
 xcode:
